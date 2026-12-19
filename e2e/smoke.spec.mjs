@@ -144,3 +144,14 @@ test('Queue King: register, play a bout, loser goes to the back of the line', as
   await expect(page.locator('#result-title')).toHaveText('👑 擂台總結');
   await expect(page.locator('#result-list .result-row').first()).toContainText('Amy');
 });
+
+test('Cricket: marks table, triple opens and overflow scores', async ({ page }) => {
+  await page.click('button.game-card[data-game="cricket"]');
+  await page.click('#player-count button[data-count="2"]');
+  await page.click('#setup-start');
+  await expect(page.locator('#game-table tr')).toHaveCount(8); // header + 7 targets
+  await simHit(page, pathFor(20, 2)); // T20: open
+  await expect(page.locator('#game-table tr').nth(1).locator('td').first()).toHaveText('Ⓧ');
+  await simHit(page, pathFor(20, 1)); // S20: +20
+  await expect(page.locator('#players .pscore').first()).toHaveText('20');
+});

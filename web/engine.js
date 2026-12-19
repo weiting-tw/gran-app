@@ -7,3 +7,4 @@ export { rng, randInt, newSeed } from './engine/random.js';
 import './games/countup.js';
 import './games/x01.js';
 import './games/balloon.js';
+import './games/cricket.js';
