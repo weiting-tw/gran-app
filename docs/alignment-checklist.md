@@ -24,8 +24,8 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 
 | 遊戲 | 分類 | 階段 | 狀態 |
 |---|---|---|---|
-| Count Up | CLASSIC | M2 MVP | 開發中 |
-| 501 | CLASSIC | M2 MVP | 開發中 |
+| Count Up | CLASSIC | M2 MVP | 已對齊（待實機） |
+| 501（301/501/701） | CLASSIC | M2 MVP | 已對齊（待實機） |
 | 吹氣球 Balloon Pop | ARCADE | M3 | 未開始 |
 | 排隊擂台 Queue King | PARTY | M3 | 未開始 |
 | Cricket | CLASSIC | M3.5 | 未開始 |
