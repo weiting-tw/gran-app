@@ -29,7 +29,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | 吹氣球 Balloon Pop | ARCADE | M3 | 已實作（待實機） |
 | 排隊擂台 Queue King | PARTY | M3 | 已實作（待實機） |
 | Cricket | CLASSIC | M3.5 | 已實作（待實機） |
-| Random 3 | SKILL | M3.5 | 未開始 |
+| Random 3 | SKILL | M3.5 | 已實作（待實機） |
 | Target Rush | ARCADE | M4 | 未開始 |
 | Hot Potato | PARTY | M4 | 未開始 |
 | Steal | BATTLE | M4 | 未開始 |
@@ -79,3 +79,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢（待實機；記號表為純文字表格）
 - [x] 斷線凍結不丟分（共用機制）
 - [ ] 待補：2v2 組隊、第一局教學覆蓋層
+
+### Random 3 隨機三目標
+
+- [x] 規則與 GDD-10 一致：1–4 人、6 回合、每回合抽 3 個不重複數字（偶爾含 BULL）、依序命中 10/20/30、打到其他目標 5、相鄰數字 3（寬容模式預設開）、三個全中 +30、連續兩回合全中再 +20
+- [x] Miss / Undo / 換人可用；目標由 seed 產生，Undo 會回到同一組目標
+- [x] 單元測試覆蓋抽目標、計分、三連星與連續獎勵、Undo、結束
+- [ ] Pi 3B 720p 畫面流暢（待實機）
+- [x] 斷線凍結不丟分（共用機制）
+- [ ] 待補：鏢盤示意圖標示目標位置、Sniper / Double Trouble / Triple Master 三個參數化入口

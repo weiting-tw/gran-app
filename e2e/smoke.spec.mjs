@@ -155,3 +155,12 @@ test('Cricket: marks table, triple opens and overflow scores', async ({ page }) 
   await simHit(page, pathFor(20, 1)); // S20: +20
   await expect(page.locator('#players .pscore').first()).toHaveText('20');
 });
+
+test('Random 3: banner shows three targets and marks the first throw', async ({ page }) => {
+  await page.click('button.game-card[data-game="random3"]');
+  await page.click('#player-count button[data-count="1"]');
+  await page.click('#setup-start');
+  await expect(page.locator('#banner')).toContainText('目標：▶');
+  await page.click('#btn-miss');
+  await expect(page.locator('#banner')).toContainText('✗');
+});

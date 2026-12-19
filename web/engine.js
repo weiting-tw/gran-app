@@ -8,3 +8,4 @@ import './games/countup.js';
 import './games/x01.js';
 import './games/balloon.js';
 import './games/cricket.js';
+import './games/random3.js';
