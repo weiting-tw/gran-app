@@ -70,7 +70,7 @@ function syncSetup() {
   renderNameInputs();
 }
 
-document.querySelectorAll('button.game-card').forEach((card) => {
+document.querySelectorAll('button.game-card[data-game]').forEach((card) => {
   card.addEventListener('click', () => {
     selectedGame = card.dataset.game;
     syncSetup();
