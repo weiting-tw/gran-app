@@ -651,6 +651,12 @@ function setFrozen(lost) {
 $('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; $('#freeze').hidden = true; });
 
 // ---------- bridge WebSocket (auto-reconnect)
+function isBoardSegment(section, segType) {
+  if (section === 25) return segType === 'single' || segType === 'double';
+  return Number.isInteger(section) && section >= 1 && section <= 20
+    && (segType === 'single' || segType === 'double' || segType === 'triple');
+}
+
 function connectBridge() {
   const host = location.hostname || 'localhost';
   const ws = new WebSocket(`ws://${host}:8765`);
@@ -667,6 +673,7 @@ function connectBridge() {
       if (ev.connected) boardEverConnected = true;
       setFrozen(!ev.connected);
     } else if (ev.type === 'hit') {
+      if (!isBoardSegment(ev.section, ev.segType)) return; // never trust the wire blindly
       dispatch({ kind: 'hit', segment: makeSegment(ev.section, ev.segType) });
     } else if (ev.type === 'changePlayer') {
       requestChangePlayer();

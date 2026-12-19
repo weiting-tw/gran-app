@@ -24,12 +24,20 @@ def test_save_and_read_back_in_order():
     assert first == {"name": "A", "rank": 1, "won": True, "score": 300, "label": "300"}
 
 
-def test_same_id_replaces():
+def test_same_id_keeps_the_first_copy():
     conn = stats.open_db(":memory:")
     stats.save_match(conn, record(1))
-    stats.save_match(conn, record(1, title="改過"))
+    assert stats.save_match(conn, record(1, title="改過")) == "countup-1"  # resend is acknowledged
     rows = stats.history(conn)
-    assert len(rows) == 1 and rows[0]["title"] == "改過"
+    assert len(rows) == 1 and rows[0]["title"] == "Count Up 8 回合"
+
+
+def test_storage_is_capped(monkeypatch):
+    monkeypatch.setattr(stats, "MAX_STORED", 5)
+    conn = stats.open_db(":memory:")
+    for i in range(8):
+        stats.save_match(conn, record(i))
+    assert [r["id"] for r in stats.history(conn)] == [f"countup-{i}" for i in range(3, 8)]
 
 
 def test_history_limit_keeps_newest():

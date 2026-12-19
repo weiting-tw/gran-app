@@ -5,7 +5,7 @@
   "type": "module",
   "description": "GranBoard Arcade: arcade-style darts games for a GranBoard + Raspberry Pi kiosk",
   "scripts": {
-    "dev": "python3 -m http.server 8000 -d web",
+    "dev": "python3 -m http.server 8000 --bind 127.0.0.1 -d web",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -p .",
     "test": "node --test \"tests/**/*.test.mjs\"",

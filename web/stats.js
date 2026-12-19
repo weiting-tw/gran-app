@@ -47,7 +47,7 @@ export function matchRecord(s, playedAt) {
 export function loadHistory(store) {
   try {
     const list = JSON.parse(store.getItem(STATS_KEY) || '[]');
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.filter(isRecord) : [];
   } catch (_) {
     return [];
   }
@@ -68,8 +68,16 @@ export function upsert(list, rec) {
 /** Merge the bridge's history into the local list; the bridge's copy counts as synced. @param {MatchRecord[]} local @param {MatchRecord[]} remote */
 export function mergeHistory(local, remote) {
   let out = local;
-  for (const r of remote) out = upsert(out, { ...r, synced: true });
+  for (const r of remote) if (isRecord(r)) out = upsert(out, { ...r, synced: true });
   return out;
+}
+
+/** Shape check for records that come from outside (bridge / storage). @param {any} r @returns {r is MatchRecord} */
+export function isRecord(r) {
+  return !!r && typeof r.id === 'string' && typeof r.game === 'string' && typeof r.board === 'string'
+    && typeof r.title === 'string' && Number.isFinite(r.playedAt) && Array.isArray(r.players)
+    && r.players.every((/** @type {any} */ p) => p && typeof p.name === 'string'
+      && (p.score === null || Number.isFinite(p.score)));
 }
 
 /**

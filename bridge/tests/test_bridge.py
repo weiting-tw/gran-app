@@ -66,3 +66,15 @@ def test_inject_segment(msg, short):
 )
 def test_inject_segment_ignores_malformed(msg):
     assert bridge.inject_segment(msg) is None
+
+
+def test_origins_default_to_the_kiosk_page():
+    origins = bridge.allowed_origins([])
+    assert "http://localhost:8000" in origins and "http://127.0.0.1:8000" in origins
+    assert None in origins  # non-browser tools (no Origin header)
+    assert "http://evil.example" not in origins
+    assert "http://192.168.1.20:8000" in bridge.allowed_origins(["http://192.168.1.20:8000/"])
+
+
+def test_inject_is_off_unless_simulating():
+    assert bridge.allow_inject is False
