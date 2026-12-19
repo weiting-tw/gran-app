@@ -59,7 +59,7 @@
   <div class="category">
     <h3 class="category-title">PARTY 派對互動</h3>
     <div class="game-cards">
-      <div class="game-card soon"><span class="game-name">排隊擂台 Queue King</span><span class="game-desc">即將推出</span></div>
+      <button class="game-card" id="open-queue"><span class="game-name">排隊擂台 Queue King</span><span class="game-desc">多人排隊 · 輸家下場、勝者續打 · 3 人以上</span></button>
       <div class="game-card soon"><span class="game-name">Hot Potato 熱馬鈴薯</span><span class="game-desc">即將推出</span></div>
       <div class="game-card soon"><span class="game-name">Chaos 混沌規則</span><span class="game-desc">即將推出</span></div>
     </div>
@@ -117,6 +117,30 @@
   </div>
 </section>
 
+<!-- 排隊擂台：登記 / 名單 -->
+<section id="screen-queue" class="screen">
+  <h2>👑 排隊擂台 Queue King</h2>
+  <div id="queue-setup">
+    <div class="row-label">對決遊戲</div>
+    <div id="queue-game" class="segmented wide">
+      <button data-game="countup" class="sel">Count Up 4 回合</button>
+      <button data-game="501">301</button>
+    </div>
+  </div>
+  <div id="queue-stage" class="subtitle"></div>
+  <div class="row-label">排隊名單（至少 3 人；勝者留場，輸家排到隊尾）</div>
+  <div id="queue-roster"></div>
+  <div class="queue-add">
+    <input id="queue-name" maxlength="12" placeholder="新玩家名字">
+    <button id="queue-add" class="big-btn">登記</button>
+  </div>
+  <div class="actions">
+    <button id="queue-back" class="big-btn ghost">返回</button>
+    <button id="queue-end" class="big-btn ghost" hidden>結束擂台</button>
+    <button id="queue-start" class="big-btn primary">開始擂台</button>
+  </div>
+</section>
+
 <!-- 對戰 -->
 <section id="screen-game" class="screen">
   <div id="game-top">
@@ -124,6 +148,7 @@
     <span id="announce"></span>
     <button id="game-quit" class="small-btn">結束</button>
   </div>
+  <div id="queue-strip" hidden></div>
   <div id="banner" hidden></div>
   <div id="players"></div>
   <div id="turn-bar">
@@ -146,7 +171,13 @@
   <h1 id="result-title">🏆 結算</h1>
   <p id="result-note" class="subtitle"></p>
   <div id="result-list"></div>
+  <div id="queue-next" hidden>
+    <div id="queue-next-text"></div>
+    <div id="queue-next-count"></div>
+  </div>
   <div class="actions">
+    <button id="queue-next-go" class="big-btn primary" hidden>下一場 ▶</button>
+    <button id="queue-roster-btn" class="big-btn ghost" hidden>擂台名單</button>
     <button id="result-again" class="big-btn primary">再來一局</button>
     <button id="result-menu" class="big-btn ghost">回主選單</button>
   </div>
