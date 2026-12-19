@@ -1,10 +1,14 @@
 import { createGame, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
 import { saveGame, loadGame, clearGame } from './session.js';
+import {
+  createQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
+  MIN_PLAYERS, REST_STREAK,
+} from './queue.js';
 
 const store = window.localStorage;
 
 const $ = (s) => document.querySelector(s);
-const screens = ['menu', 'setup', 'game', 'result'];
+const screens = ['menu', 'setup', 'queue', 'game', 'result'];
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
 }
@@ -66,7 +70,7 @@ function syncSetup() {
   renderNameInputs();
 }
 
-document.querySelectorAll('button.game-card').forEach((card) => {
+document.querySelectorAll('button.game-card[data-game]').forEach((card) => {
   card.addEventListener('click', () => {
     selectedGame = card.dataset.game;
     syncSetup();
@@ -117,13 +121,16 @@ function startGame(config) {
 }
 
 function leaveGame() {
+  const inQueue = isQueueMatch(state);
   state = null;
+  clearTimeout(queueCountdown);
   clearTimeout(pickerTimer);
   $('#picker').hidden = true;
   clearTimeout(resultTimer);
   clearGame(store);
   setFrozen(false);
   renderResumeBar();
+  if (inQueue && queue) return openQueueScreen();
   show('menu');
 }
 
@@ -199,6 +206,7 @@ function render() {
   if (!state) return;
   const view = getGame(state.config.game).view;
   $('#round-label').textContent = view.roundLabel(state);
+  renderQueueStrip();
   const banner = view.banner ? view.banner(state) : '';
   $('#banner').textContent = banner;
   $('#banner').hidden = !banner;
@@ -286,6 +294,7 @@ function renderResult() {
   // the 900ms delay can outlive the game (quit / undo before it fires)
   if (!state || state.phase !== 'gameEnd') return;
   const view = getGame(state.config.game).view;
+  const queueResult = recordQueueResult();
   $('#result-title').textContent = `🏆 ${view.title(state)} 結算`;
   $('#result-note').textContent = view.resultNote ? view.resultNote(state) : '';
   const list = $('#result-list');
@@ -299,8 +308,179 @@ function renderResult() {
       <span class="rscore">${escapeHtml(view.resultScore(p, state))}</span>`;
     list.appendChild(row);
   });
+  renderQueueNext(queueResult);
   show('result');
 }
+
+// ---------- Queue King session (web/queue.js holds the rules)
+const QUEUE_KEY = 'granboard.queue.v1';
+const QUEUE_NEXT_SECONDS = 8;
+/** @type {import('./queue.js').QueueState | null} */
+let queue = null;
+let queueDraft = []; // names registered before the session starts
+let queueGame = 'countup';
+let queueCountdown = null;
+
+function saveQueue() {
+  try {
+    if (queue) store.setItem(QUEUE_KEY, JSON.stringify(queue));
+    else store.removeItem(QUEUE_KEY);
+  } catch (_) { /* storage unavailable */ }
+}
+try { queue = JSON.parse(store.getItem(QUEUE_KEY) || 'null'); } catch (_) { queue = null; }
+
+const isQueueMatch = (s) => !!(queue && s && s.config.options.queueMatch === queue.matchNo);
+
+function startQueueMatch() {
+  if (!queue) return;
+  clearTimeout(queueCountdown);
+  lastConfig = {
+    game: queue.match.game,
+    players: stageNames(queue),
+    options: { ...queue.match.options, queueMatch: queue.matchNo },
+  };
+  startGame(lastConfig);
+}
+
+/** Feed the finished bout into the queue once; returns the winner's name or null. */
+function recordQueueResult() {
+  if (!isQueueMatch(state)) return null;
+  const winnerIdx = state.winnerIds.map((id) => state.players.findIndex((p) => p.id === id));
+  queue = recordResult(queue, winnerIdx);
+  saveQueue();
+  return contender(queue, queue.lastWinner).name;
+}
+
+function renderQueueNext(winnerName) {
+  const active = !!winnerName && !!queue;
+  $('#queue-next').hidden = !active;
+  $('#queue-next-go').hidden = !active;
+  $('#queue-roster-btn').hidden = !active;
+  $('#result-again').hidden = active;
+  clearTimeout(queueCountdown);
+  if (!active) return;
+  const w = contender(queue, queue.lastWinner);
+  const rested = queue.restedChampion
+    ? `${w.name} 連勝 ${REST_STREAK} 場進名人堂，下場休息！`
+    : `${w.name} 守住擂台（連勝 ${w.streak}）${w.streak >= 3 ? ' 👑' : ''}`;
+  const [a, b] = stageNames(queue);
+  $('#queue-next-text').textContent = `${rested} · 下一場：${a} vs ${b}`;
+  let left = QUEUE_NEXT_SECONDS;
+  const tick = () => {
+    $('#queue-next-count').textContent = `${left} 秒後自動開始（可按「下一場」跳過）`;
+    if (left-- <= 0) return startQueueMatch();
+    queueCountdown = setTimeout(tick, 1000);
+  };
+  tick();
+}
+
+function renderQueueStrip() {
+  const strip = $('#queue-strip');
+  if (!isQueueMatch(state)) { strip.hidden = true; return; }
+  const holder = contender(queue, queue.stage[0]);
+  const line = queue.queue.map((id) => contender(queue, id).name).join(' → ') || '（沒人排隊）';
+  strip.textContent = `擂台第 ${queue.matchNo} 場 · ${crowned(queue) ? '👑 ' : ''}${holder.name}`
+    + `${holder.streak ? `（連勝 ${holder.streak}）` : ''} · 排隊：${line}`;
+  strip.hidden = false;
+}
+
+function openQueueScreen() {
+  renderQueueScreen();
+  show('queue');
+}
+
+function renderQueueScreen() {
+  const inSession = !!queue;
+  $('#queue-setup').hidden = inSession;
+  $('#queue-end').hidden = !inSession;
+  $('#queue-start').textContent = inSession ? `開始第 ${queue.matchNo} 場` : '開始擂台';
+  const roster = $('#queue-roster');
+  roster.innerHTML = '';
+  /** @type {{ id: string, name: string, tag: string }[]} */
+  let rows;
+  if (inSession) {
+    const [h, c] = queue.stage;
+    const holder = contender(queue, h);
+    rows = [
+      { id: h, name: holder.name, tag: `擂主${holder.streak ? '・連勝 ' + holder.streak : ''}${crowned(queue) ? ' 👑' : ''}` },
+      { id: c, name: contender(queue, c).name, tag: '挑戰者' },
+      ...queue.queue.map((id, i) => ({ id, name: contender(queue, id).name, tag: `排隊 ${i + 1}` })),
+    ];
+    const fame = queue.hallOfFame.map((f) => `${f.name}（${f.streak} 連勝）`).join('、');
+    $('#queue-stage').textContent = fame ? `名人堂：${fame}` : '';
+  } else {
+    rows = queueDraft.map((name, i) => ({ id: String(i), name, tag: i < 2 ? '先上場' : `排隊 ${i - 1}` }));
+    $('#queue-stage').textContent = '';
+  }
+  for (const r of rows) {
+    const div = document.createElement('div');
+    div.className = 'queue-row';
+    div.innerHTML = `<span class="qtag">${escapeHtml(r.tag)}</span><span class="qname">${escapeHtml(r.name)}</span>`;
+    const del = document.createElement('button');
+    del.className = 'small-btn';
+    del.textContent = '移除';
+    del.addEventListener('click', () => {
+      if (inSession) { queue = removeContender(queue, r.id); saveQueue(); } else queueDraft.splice(Number(r.id), 1);
+      renderQueueScreen();
+    });
+    div.appendChild(del);
+    roster.appendChild(div);
+  }
+  const count = inSession ? queue.roster.length : queueDraft.length;
+  $('#queue-start').disabled = count < MIN_PLAYERS;
+}
+
+$('#open-queue').addEventListener('click', openQueueScreen);
+document.querySelectorAll('#queue-game button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    queueGame = btn.dataset.game;
+    document.querySelectorAll('#queue-game button').forEach((b) => b.classList.toggle('sel', b === btn));
+  });
+});
+function addQueueName() {
+  const name = $('#queue-name').value.trim();
+  if (!name) return;
+  if (queue) { queue = addContender(queue, name); saveQueue(); } else queueDraft.push(name);
+  $('#queue-name').value = '';
+  renderQueueScreen();
+}
+$('#queue-add').addEventListener('click', addQueueName);
+$('#queue-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') addQueueName(); });
+$('#queue-back').addEventListener('click', () => show('menu'));
+$('#queue-start').addEventListener('click', () => {
+  if (!queue) {
+    const match = queueGame === '501'
+      ? { game: '501', options: { startScore: 301 } }
+      : { game: 'countup', options: { rounds: 4 } };
+    queue = createQueue(queueDraft, match);
+    queueDraft = [];
+    saveQueue();
+  }
+  startQueueMatch();
+});
+$('#queue-next-go').addEventListener('click', startQueueMatch);
+$('#queue-roster-btn').addEventListener('click', () => { clearTimeout(queueCountdown); openQueueScreen(); });
+$('#queue-end').addEventListener('click', () => {
+  if (!queue) return;
+  const final = standings(queue);
+  const fame = queue.hallOfFame.map((f) => `${f.name}（${f.streak} 連勝）`).join('、');
+  queue = null;
+  saveQueue();
+  $('#result-title').textContent = '👑 擂台總結';
+  $('#result-note').textContent = fame ? `名人堂：${fame}` : '';
+  const list = $('#result-list');
+  list.innerHTML = '';
+  final.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'result-row' + (i === 0 ? ' first' : '');
+    row.innerHTML = `<span class="rank">${i + 1}</span><span class="rname">${escapeHtml(c.name)}</span>`
+      + `<span class="rscore">${c.wins} 勝 · 最長連勝 ${c.bestStreak}</span>`;
+    list.appendChild(row);
+  });
+  renderQueueNext(null);
+  $('#result-again').hidden = true;
+  show('result');
+});
 
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

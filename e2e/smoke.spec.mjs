@@ -115,3 +115,32 @@ test('Balloon Pop: fill the balloon, bull opens the target picker', async ({ pag
   await expect(page.locator('#picker')).toBeHidden();
   await expect(page.locator('#players .player').nth(2)).toHaveClass(/out/);
 });
+
+test('Queue King: register, play a bout, loser goes to the back of the line', async ({ page }) => {
+  await page.click('#open-queue');
+  for (const name of ['Amy', 'Ben', 'Cat']) {
+    await page.fill('#queue-name', name);
+    await page.click('#queue-add');
+  }
+  await expect(page.locator('#queue-roster .queue-row')).toHaveCount(3);
+  await page.click('#queue-start');
+  await expect(page.locator('#queue-strip')).toContainText('擂台第 1 場');
+
+  // Count Up 4 rounds: Amy hits T20 once, everyone else misses
+  await simHit(page, T20);
+  for (let i = 0; i < 2; i++) await page.click('#btn-miss');
+  await page.click('#btn-change');
+  for (let i = 0; i < 7; i++) {
+    for (let d = 0; d < 3; d++) await page.click('#btn-miss');
+    await page.click('#btn-change');
+  }
+  await expect(page.locator('#screen-result')).toHaveClass(/active/);
+  await expect(page.locator('#queue-next-text')).toContainText('Amy 守住擂台');
+  await expect(page.locator('#queue-next-text')).toContainText('Amy vs Cat');
+
+  await page.click('#queue-roster-btn');
+  await expect(page.locator('#queue-roster .queue-row').nth(2)).toContainText('Ben');
+  await page.click('#queue-end');
+  await expect(page.locator('#result-title')).toHaveText('👑 擂台總結');
+  await expect(page.locator('#result-list .result-row').first()).toContainText('Amy');
+});

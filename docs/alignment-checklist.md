@@ -27,7 +27,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | Count Up | CLASSIC | M2 MVP | 已對齊（待實機） |
 | 501（301/501/701） | CLASSIC | M2 MVP | 已對齊（待實機） |
 | 吹氣球 Balloon Pop | ARCADE | M3 | 已實作（待實機） |
-| 排隊擂台 Queue King | PARTY | M3 | 未開始 |
+| 排隊擂台 Queue King | PARTY | M3 | 已實作（待實機） |
 | Cricket | CLASSIC | M3.5 | 未開始 |
 | Random 3 | SKILL | M3.5 | 未開始 |
 | Target Rush | ARCADE | M4 | 未開始 |
@@ -61,3 +61,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢（待實機；氣球用 transform scale）
 - [x] 斷線凍結不丟分（共用機制）
 - [ ] 美術待補：爆破碎片動畫、鏢盤示意圖高亮灌氣區（目前以大字標示）
+
+### 排隊擂台 Queue King
+
+- [x] 規則與 GDD-5 一致：至少 3 人登記、前兩位上場、勝者留場輸家排隊尾、平手算挑戰者勝、連勝 3 場擂主王冠、連勝 5 場強制下場進名人堂、可隨時登記與移除
+- [x] 內嵌遊戲：Count Up 4 回合或 301，擂台層只接收勝負；結算頁顯示下一場，8 秒後自動開始（可按「下一場」跳過）；結束擂台顯示總戰績
+- [x] 單元測試覆蓋輪替、平手、王冠、名人堂、加入與離開；Playwright 跑完一場對決
+- [ ] Pi 3B 720p 畫面流暢（待實機）
+- [x] 斷線凍結不丟分：擂台名單另存本機，對決中的局走共用的「繼續上一局」
+- [ ] 待補：玩家頭像色選擇、觀戰螢幕（第二 HDMI，M4 之後）
