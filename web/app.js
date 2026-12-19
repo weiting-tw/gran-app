@@ -52,6 +52,13 @@ function renderNameInputs() {
   }
 }
 
+// only the options shown for the selected game; everything else keeps the game's defaults
+function setupOptions() {
+  if (selectedGame === 'countup') return { rounds: selectedRounds };
+  if (selectedGame === '501') return { startScore: selectedStartScore, doubleOut: $('#double-out').checked };
+  return {};
+}
+
 function syncSetup() {
   const def = getGame(selectedGame);
   $('#setup-title').textContent = selectedGame === '501'
@@ -102,11 +109,7 @@ $('#setup-start').addEventListener('click', () => {
   lastConfig = {
     game: selectedGame,
     players: names,
-    options: {
-      doubleOut: $('#double-out').checked,
-      rounds: selectedRounds,
-      startScore: selectedStartScore,
-    },
+    options: setupOptions(),
   };
   startGame(lastConfig);
 });
