@@ -92,3 +92,26 @@ test('a reload mid-game offers to resume with the same scores', async ({ page })
   await page.click('#game-quit');
   await expect(page.locator('#resume-bar')).toBeHidden();
 });
+
+const BOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+/** sim board path index for a number and ring (0 double, 1 outer single, 2 triple, 3 inner single) */
+const pathFor = (n, ring) => BOARD_ORDER.indexOf(n) * 4 + ring;
+
+test('Balloon Pop: fill the balloon, bull opens the target picker', async ({ page }) => {
+  await page.click('button.game-card[data-game="balloon"]');
+  await expect(page.locator('#player-count button[data-count="1"]')).toBeHidden(); // min 2 players
+  await page.click('#player-count button[data-count="3"]');
+  await page.click('#setup-start');
+
+  const banner = await page.locator('#banner').textContent();
+  const fill = Number(banner.match(/(\d+)\s*$/)[1]);
+  await simHit(page, pathFor(fill, 2)); // triple: +30
+  await expect(page.locator('#players .pscore').first()).toHaveText('40');
+  await expect(page.locator('#players .meter-fill')).toHaveCount(3);
+
+  await page.locator('#sim-board circle').first().dispatchEvent('click'); // BULL
+  await expect(page.locator('#picker')).toBeVisible();
+  await page.locator('#picker-options button').nth(1).click(); // P3 (10 - 25 -> popped)
+  await expect(page.locator('#picker')).toBeHidden();
+  await expect(page.locator('#players .player').nth(2)).toHaveClass(/out/);
+});

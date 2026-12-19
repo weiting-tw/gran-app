@@ -57,7 +57,8 @@ export function createGame(config) {
     config: {
       game: config.game,
       players: config.players.slice(),
-      options: { ...def.defaults, ...(config.options || {}) },
+      // seed: every random pick derives from it so undo / resume replay identically
+      options: { seed: 1, ...def.defaults, ...(config.options || {}) },
     },
     players,
     current: 0,
@@ -122,7 +123,9 @@ function endTurn(state, def, effects) {
   state.lastTurn = summarizeTurn(state);
   state.phase = 'turnEnd';
   def.onTurnEnd?.(state, makeContext(state, def, effects));
-  if (state.phase === 'turnEnd') effects.push({ kind: 'sound', id: state.bust ? 'bust' : 'turnEnd' });
+  const after = /** @type {import('./types.js').Phase} */ (state.phase); // onTurnEnd may finish the game
+  if (after === 'gameEnd') finishEffects(effects);
+  else effects.push({ kind: 'sound', id: state.bust ? 'bust' : 'turnEnd' });
 }
 
 /** @param {GameState} state */

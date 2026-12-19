@@ -136,3 +136,25 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 }
 .freeze-title { font-size: 48px; font-weight: 900; color: #ff5252; margin-bottom: 12px; animation: pulse 2.2s ease-in-out infinite; }
 .freeze-box p { margin-bottom: 24px; }
+
+#banner {
+  font-size: 40px; font-weight: 900; color: #ffd740; letter-spacing: 1px;
+  padding: 6px 24px; border-radius: 16px; background: rgba(255, 215, 64, .1);
+}
+#banner[hidden], #picker[hidden] { display: none; }
+.meter { width: 120px; height: 120px; margin: 6px auto; display: flex; align-items: center; justify-content: center; }
+.meter-fill {
+  width: 120px; height: 120px; border-radius: 50%; background: var(--pc);
+  transform-origin: 50% 100%; transition: transform .35s ease-out;
+}
+.player.out .meter-fill { background: #555; }
+.badge { font-size: 26px; }
+#picker {
+  position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 8, 25, .7);
+}
+.picker-box {
+  background: #141b45; border: 3px solid #ffd740; border-radius: 24px; padding: 32px 40px; text-align: center;
+}
+#picker-prompt { font-size: 40px; font-weight: 900; color: #ffd740; margin-bottom: 24px; }
+#picker-options { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }

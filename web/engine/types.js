@@ -59,6 +59,18 @@
  * @property {(s: GameState) => string} [hint]                        aiming-phase hint line
  * @property {(p: Player, s: GameState) => string} resultScore
  * @property {(s: GameState) => string} [resultNote]
+ * @property {(p: Player, s: GameState) => number} [meter]           0..1, drawn as a balloon / gauge on the card
+ * @property {(p: Player, s: GameState) => string} [badge]           short tag on the card (e.g. 💣, 👑)
+ * @property {(s: GameState) => string} [banner]                     big line above the cards (target, rule card)
+ * @property {SelectTargetView} [selectTarget]                       touch picker shown in the selectTarget phase
+ */
+
+/**
+ * @typedef {object} SelectTargetView
+ * @property {(s: GameState) => string} prompt
+ * @property {(s: GameState) => { id: string, label: string }[]} options
+ * @property {(s: GameState) => string} auto     id picked when nobody chooses in time
+ * @property {number} [timeoutMs]
  */
 
 /**
