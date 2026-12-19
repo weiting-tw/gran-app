@@ -194,9 +194,8 @@ export function applyEvent(prev, event) {
   if (event.kind === 'undo') {
     if (prev.history.length === 0) return { state: prev, effects: [] };
     let state = createGame(prev.config);
-    let effects = [];
     for (const e of prev.history.slice(0, -1)) {
-      ({ state, effects } = applyEvent(state, e));
+      state = applyEvent(state, e).state;
     }
     return { state, effects: [{ kind: 'sound', id: 'undo' }] };
   }

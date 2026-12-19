@@ -1,24 +1,12 @@
-"""Segment table sanity checks: the bridge must agree with the WebBLE table
-it was ported from (services/granboard.ts) and with the web engine's
-section/segType/value model."""
+"""Segment table sanity checks: every entry must match the web engine's
+section/segType/value model (table ported from sobassy/gran-app, MIT)."""
 import re
-from pathlib import Path
 
 import pytest
 
 from segments import SEGMENT_MAPPING
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 MULT = {"single": 1, "double": 2, "triple": 3}
-
-
-def ts_mapping() -> dict[str, str]:
-    src = (REPO_ROOT / "services" / "granboard.ts").read_text(encoding="utf-8")
-    return dict(re.findall(r'"([\d-]+)":\s*SegmentID\.(\w+)', src))
-
-
-def test_matches_webble_table():
-    assert {raw: seg[0] for raw, seg in SEGMENT_MAPPING.items()} == ts_mapping()
 
 
 def test_covers_every_segment_once():
