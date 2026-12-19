@@ -27,7 +27,9 @@ const DART_CANDIDATES = (() => {
 })();
 
 export function checkoutHint(remaining, dartsLeft = 3, doubleOut = false) {
-  if (remaining < 2 || remaining > 170 || dartsLeft < 1) return null;
+  // Double Out can't finish on 1 (smallest double is D1 = 2); Straight Out can.
+  const minLeft = doubleOut ? 2 : 1;
+  if (remaining < minLeft || remaining > 170 || dartsLeft < 1) return null;
   const isFinish = (d) => !doubleOut || d.segType === 'double';
   const search = (rem, left, path) => {
     for (const d of DART_CANDIDATES) {
@@ -36,7 +38,7 @@ export function checkoutHint(remaining, dartsLeft = 3, doubleOut = false) {
     if (left === 1) return null;
     for (const d of DART_CANDIDATES) {
       const next = rem - d.value;
-      if (next < 2) continue;
+      if (next < minLeft) continue;
       const found = search(next, left - 1, [...path, d.shortName]);
       if (found) return found;
     }
@@ -158,9 +160,11 @@ function applyDart(state, segment, effects) {
   // 501
   player.remaining -= segment.value;
   const doubleOut = state.config.options.doubleOut;
+  // Leaving 1 only busts under Double Out (no double can finish it);
+  // Straight Out can still finish 1 with a single 1.
   const bust =
     player.remaining < 0 ||
-    player.remaining === 1 ||
+    (player.remaining === 1 && doubleOut) ||
     (player.remaining === 0 && doubleOut && segment.segType !== 'double');
   if (bust) {
     player.remaining = state.turnStartRemaining;

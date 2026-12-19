@@ -79,6 +79,27 @@ def parse_short_name(text: str):
     return (name, num, seg_type, num * mult, prefix + str(num))
 
 
+def inject_segment(msg):
+    """Client inject message -> segment tuple, or None if it isn't a valid inject.
+
+    Never raises: a malformed message from one client must not drop its connection.
+    """
+    if not isinstance(msg, dict) or msg.get("type") != "inject":
+        return None
+    if msg.get("shortName"):
+        return parse_short_name(str(msg["shortName"]))
+    section = msg.get("section")
+    if isinstance(section, bool) or not isinstance(section, (int, str)):
+        return None
+    try:
+        section = int(section)
+    except ValueError:
+        return None
+    seg_type = msg.get("segType", "single")
+    prefix = "T" if seg_type == "triple" else "D" if seg_type == "double" else ""
+    return parse_short_name(prefix + ("BULL" if section == 25 else str(section)))
+
+
 async def ws_handler(ws) -> None:
     clients.add(ws)
     try:
@@ -88,22 +109,23 @@ async def ws_handler(ws) -> None:
                 msg = json.loads(raw)
             except ValueError:
                 continue
-            if msg.get("type") == "inject":
-                seg = None
-                if msg.get("shortName"):
-                    seg = parse_short_name(str(msg["shortName"]))
-                elif msg.get("section") is not None:
-                    section = int(msg["section"])
-                    seg_type = msg.get("segType", "single")
-                    short = ("T" if seg_type == "triple" else "D" if seg_type == "double" else "") + (
-                        "BULL" if section == 25 else str(section))
-                    seg = parse_short_name(short)
-                if seg:
-                    await broadcast(segment_event(seg, raw="inject"))
+            seg = inject_segment(msg)
+            if seg:
+                await broadcast(segment_event(seg, raw="inject"))
     except websockets.ConnectionClosed:
         pass
     finally:
         clients.discard(ws)
+
+
+_background: set = set()
+
+
+def spawn(coro) -> None:
+    """Schedule a coroutine and keep a reference so it isn't garbage-collected mid-flight."""
+    task = asyncio.ensure_future(coro)
+    _background.add(task)
+    task.add_done_callback(_background.discard)
 
 
 async def ble_loop() -> None:
@@ -116,11 +138,11 @@ async def ble_loop() -> None:
         seg = SEGMENT_MAPPING.get(raw)
         if seg is None:
             print(f"[bridge] unknown signal: {raw}", flush=True)
-            asyncio.ensure_future(broadcast({"type": "unknown", "raw": raw, "ts": now_ms()}))
+            spawn(broadcast({"type": "unknown", "raw": raw, "ts": now_ms()}))
             return
         event = segment_event(seg, raw=raw)
         print(f"[bridge] {event['shortName']} ({raw})", flush=True)
-        asyncio.ensure_future(broadcast(event))
+        spawn(broadcast(event))
 
     while True:
         try:

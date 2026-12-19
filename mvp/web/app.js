@@ -118,9 +118,11 @@ function dispatch(event) {
     if (fx.kind === 'announce') announce(fx.text);
   }
   render();
-  if (state.phase === 'gameEnd') setTimeout(renderResult, 900);
+  clearTimeout(resultTimer);
+  if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900);
 }
 
+let resultTimer = null;
 let announceTimer = null;
 function announce(text) {
   const el = $('#announce');
@@ -184,6 +186,8 @@ function render() {
 }
 
 function renderResult() {
+  // the 900ms delay can outlive the game (quit / undo before it fires)
+  if (!state || state.phase !== 'gameEnd') return;
   const is501 = state.config.game === '501';
   $('#result-title').textContent = is501
     ? `🏆 ${state.config.options.startScore} 結算`

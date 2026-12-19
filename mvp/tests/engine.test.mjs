@@ -130,11 +130,28 @@ test('501: deduct, bust below zero reverts whole turn', () => {
   assert.equal(s.current, 1);
 });
 
-test('501: leaving 1 is bust', () => {
-  let s = createGame({ game: '501', players: ['A'], options: { startScore: 41 } });
+test('501 double-out: leaving 1 is bust', () => {
+  let s = createGame({ game: '501', players: ['A'], options: { startScore: 41, doubleOut: true } });
   s = play(s, [hit(20, 'double')]); // 41-40=1 bust
   assert.equal(s.bust, true);
   assert.equal(s.players[0].remaining, 41);
+});
+
+test('501 straight-out: leaving 1 is not bust and finishes on single 1', () => {
+  let s = createGame({ game: '501', players: ['A', 'B'], options: { startScore: 41 } });
+  s = play(s, [hit(20, 'double')]);
+  assert.equal(s.bust, false);
+  assert.equal(s.players[0].remaining, 1);
+  assert.deepEqual(checkoutHint(1, 2, false), ['1']);
+  s = play(s, [hit(1)]);
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p1']);
+});
+
+test('checkout hint never routes through 1 under double-out', () => {
+  assert.equal(checkoutHint(1, 3, true), null);
+  assert.deepEqual(checkoutHint(3, 2, true), ['1', 'D1']);
+  assert.deepEqual(checkoutHint(3, 2, false), ['T1']);
 });
 
 test('501: straight-out checkout wins immediately', () => {

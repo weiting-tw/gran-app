@@ -33,3 +33,36 @@ def test_segment_event_hit():
 def test_segment_event_reset_is_change_player():
     ev = bridge.segment_event(("RESET_BUTTON", 0, "reset", 0, "RESET"))
     assert ev["type"] == "changePlayer"
+
+
+@pytest.mark.parametrize(
+    "msg,short",
+    [
+        ({"type": "inject", "shortName": "T20"}, "T20"),
+        ({"type": "inject", "section": 20, "segType": "triple"}, "T20"),
+        ({"type": "inject", "section": "16", "segType": "double"}, "D16"),
+        ({"type": "inject", "section": 25}, "BULL"),
+        ({"type": "inject", "section": 25, "segType": "double"}, "DBULL"),
+    ],
+)
+def test_inject_segment(msg, short):
+    assert bridge.inject_segment(msg)[4] == short
+
+
+@pytest.mark.parametrize(
+    "msg",
+    [
+        [1, 2, 3],
+        "T20",
+        None,
+        {"type": "hello"},
+        {"type": "inject"},
+        {"type": "inject", "section": "abc"},
+        {"type": "inject", "section": None},
+        {"type": "inject", "section": [20]},
+        {"type": "inject", "section": True},
+        {"type": "inject", "section": 99},
+    ],
+)
+def test_inject_segment_ignores_malformed(msg):
+    assert bridge.inject_segment(msg) is None
