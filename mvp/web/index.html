@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GranBoard Arcade</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="logo">🎯 GranBoard Arcade</div>
+  <div id="board-status" class="status off">鏢板未連線</div>
+  <button id="sim-toggle" class="small-btn">模擬鏢盤：開</button>
+</header>
+
+<!-- 待機 / 選遊戲 -->
+<section id="screen-menu" class="screen active">
+  <h1 class="attract">投鏢大挑戰</h1>
+  <p class="subtitle">選擇遊戲開始</p>
+  <div class="game-cards">
+    <button class="game-card" data-game="countup">
+      <span class="game-name">Count Up</span>
+      <span class="game-desc">8 回合累分，誰分高誰贏</span>
+    </button>
+    <button class="game-card" data-game="501">
+      <span class="game-name">501</span>
+      <span class="game-desc">倒扣到剛好 0，爆分作廢</span>
+    </button>
+  </div>
+</section>
+
+<!-- 選人數 / 玩家名 -->
+<section id="screen-setup" class="screen">
+  <h2 id="setup-title">Count Up</h2>
+  <div class="row-label">玩家人數</div>
+  <div id="player-count" class="segmented">
+    <button data-count="1">1</button>
+    <button data-count="2" class="sel">2</button>
+    <button data-count="3">3</button>
+    <button data-count="4">4</button>
+  </div>
+  <div id="name-inputs"></div>
+  <label id="double-out-row" class="check-row" hidden>
+    <input type="checkbox" id="double-out"> Double Out（必須以 Double 結尾）
+  </label>
+  <div class="actions">
+    <button id="setup-back" class="big-btn ghost">返回</button>
+    <button id="setup-start" class="big-btn primary">開始遊戲</button>
+  </div>
+</section>
+
+<!-- 對戰 -->
+<section id="screen-game" class="screen">
+  <div id="game-top">
+    <span id="round-label">ROUND 1 / 8</span>
+    <span id="announce"></span>
+    <button id="game-quit" class="small-btn">結束</button>
+  </div>
+  <div id="players"></div>
+  <div id="turn-bar">
+    <div id="darts"></div>
+    <div id="hint"></div>
+  </div>
+  <div class="actions">
+    <button id="btn-miss" class="big-btn">MISS 脫靶</button>
+    <button id="btn-undo" class="big-btn ghost">UNDO 修正</button>
+    <button id="btn-change" class="big-btn primary">換人 ▶</button>
+  </div>
+  <div id="sim-panel">
+    <div class="sim-title">模擬鏢盤（點區塊注入命中）</div>
+    <div id="sim-board"></div>
+  </div>
+</section>
+
+<!-- 結算 -->
+<section id="screen-result" class="screen">
+  <h1>🏆 結算</h1>
+  <div id="result-list"></div>
+  <div class="actions">
+    <button id="result-again" class="big-btn primary">再來一局</button>
+    <button id="result-menu" class="big-btn ghost">回主選單</button>
+  </div>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

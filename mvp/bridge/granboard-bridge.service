@@ -1,0 +1,15 @@
+[Unit]
+Description=GranBoard BLE to WebSocket bridge
+After=bluetooth.target network.target
+Wants=bluetooth.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/granboard-arcade/mvp/bridge
+ExecStart=/usr/bin/python3 /home/pi/granboard-arcade/mvp/bridge/bridge.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
