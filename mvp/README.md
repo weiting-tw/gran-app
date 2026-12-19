@@ -42,10 +42,17 @@ python3 bridge/bridge.py --simulate          # stdin 輸入 T20 / BULL / RESET �
 不跑橋接也可以玩：頁面內建模擬鏢盤（右上可開關），點區塊直接注入命中。
 橋接未連線時頁首會顯示「橋接未連線（模擬模式可用）」。
 
-單元測試：
+單元測試與檢查（CI 在每個 PR 上都會跑同一套）：
 
 ```bash
-node --test tests/engine.test.mjs
+# repo 根目錄
+yarn install --frozen-lockfile
+yarn lint && yarn typecheck && yarn test && yarn build
+
+# 橋接服務
+cd mvp/bridge
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check . && pytest
 ```
 
 ## Pi 3B 部署
