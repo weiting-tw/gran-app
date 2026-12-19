@@ -24,7 +24,7 @@ tests/engine.test.mjs    Node 單元測試
 ## 遊戲
 
 - **Count Up**：4/8 回合累分（1–6 人），TON/180 慶祝，平手加賽一回合、仍平手比最高單鏢。
-- **301/501/701**：倒扣（1–4 人），bust（扣過頭/剩 1/Double Out 未以 Double 結尾）整回合回滾，
+- **301/501/701**：倒扣（1–4 人），bust（扣過頭；Double Out 另含剩 1、未以 Double 結尾）整回合回滾，
   checkout 路線提示（≤170），15 回合上限防無限局，Straight/Double Out 可選。
 - 共通：Miss / Undo / 換人觸控按鈕，鏢板 RESET 鍵 = 換人，
   回合結束顯示拔鏢提示，按換人進下一位。
