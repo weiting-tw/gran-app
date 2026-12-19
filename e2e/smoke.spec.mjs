@@ -195,3 +195,11 @@ test('Hot Potato: countdown runs and can be paused', async ({ page }) => {
   await page.click('#btn-pause');
   await expect(page.locator('#round-label')).not.toContainText('暫停中');
 });
+
+test('Chaos: the round rule card is shown', async ({ page }) => {
+  await page.click('button.game-card[data-game="chaos"]');
+  await page.click('#player-count button[data-count="2"]');
+  await page.click('#setup-start');
+  await expect(page.locator('#banner')).toContainText('🃏');
+  await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 6');
+});

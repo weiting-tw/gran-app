@@ -33,7 +33,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | Target Rush | ARCADE | M4 | 已實作（待實機） |
 | Hot Potato | PARTY | M4 | 已實作（待實機） |
 | Steal | BATTLE | M4 | 已實作（待實機） |
-| Chaos | PARTY | M4 | 未開始 |
+| Chaos | PARTY | M4 | 已實作（待實機） |
 
 ## 每款遊戲完成定義（對齊檢查）
 
@@ -116,3 +116,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [x] 單元測試覆蓋倒數、傳遞、選人、出局與縮短、心跳、中途爆炸跳過、勝負、Undo
 - [ ] Pi 3B 720p 畫面流暢（待實機）
 - [ ] 待補：炸彈在頭像間移動動畫、最後 10 秒紅框脈動
+
+### Chaos 混沌規則
+
+- [x] 規則與 GDD-9 一致：2–6 人、6 回合 Count Up 累分、每回合抽一張規則卡（不重複）、全員同規則、回合結束失效；卡池 14 張（含稀有「黃金回合」×3）
+- [x] 每張卡是純函式（一鏢 → 分數），逐張單元測試；抽卡由 seed 決定，Undo / 繼續上一局一致
+- [x] Miss / Undo / 換人可用
+- [ ] Pi 3B 720p 畫面流暢（待實機）
+- [x] 斷線凍結不丟分（共用機制）
+- [ ] 待補：翻牌動畫（rotateY）、規則卡圖鑑
