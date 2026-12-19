@@ -17,15 +17,61 @@
 <section id="screen-menu" class="screen active">
   <h1 class="attract">投鏢大挑戰</h1>
   <p class="subtitle">選擇遊戲開始</p>
-  <div class="game-cards">
-    <button class="game-card" data-game="countup">
-      <span class="game-name">Count Up</span>
-      <span class="game-desc">8 回合累分，誰分高誰贏</span>
-    </button>
-    <button class="game-card" data-game="501">
-      <span class="game-name">501</span>
-      <span class="game-desc">倒扣到剛好 0，爆分作廢</span>
-    </button>
+
+  <div class="category">
+    <h3 class="category-title">CLASSIC 經典競技</h3>
+    <div class="game-cards">
+      <button class="game-card" data-game="countup">
+        <span class="game-name">Count Up</span>
+        <span class="game-desc">累分挑戰 · 1–6 人 · 4/8 回合</span>
+      </button>
+      <button class="game-card" data-game="501">
+        <span class="game-name">301 / 501 / 701</span>
+        <span class="game-desc">倒扣到剛好 0，爆分作廢</span>
+      </button>
+      <div class="game-card soon">
+        <span class="game-name">Cricket</span>
+        <span class="game-desc">即將推出</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h3 class="category-title">BATTLE 對戰競技</h3>
+    <div class="game-cards">
+      <div class="game-card soon"><span class="game-name">Steal 竊分大盜</span><span class="game-desc">即將推出</span></div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h3 class="category-title">ARCADE 街機娛樂</h3>
+    <div class="game-cards">
+      <div class="game-card soon"><span class="game-name">吹氣球 Balloon Pop</span><span class="game-desc">即將推出</span></div>
+      <div class="game-card soon"><span class="game-name">Target Rush 目標快閃</span><span class="game-desc">即將推出</span></div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h3 class="category-title">PARTY 派對互動</h3>
+    <div class="game-cards">
+      <div class="game-card soon"><span class="game-name">排隊擂台 Queue King</span><span class="game-desc">即將推出</span></div>
+      <div class="game-card soon"><span class="game-name">Hot Potato 熱馬鈴薯</span><span class="game-desc">即將推出</span></div>
+      <div class="game-card soon"><span class="game-name">Chaos 混沌規則</span><span class="game-desc">即將推出</span></div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h3 class="category-title">SKILL 技巧挑戰</h3>
+    <div class="game-cards">
+      <div class="game-card soon"><span class="game-name">Random 3 隨機三目標</span><span class="game-desc">即將推出</span></div>
+    </div>
+  </div>
+
+  <div class="category">
+    <h3 class="category-title">CUSTOM 自訂遊戲</h3>
+    <div class="game-cards">
+      <div class="game-card soon"><span class="game-name">自訂規則</span><span class="game-desc">即將推出</span></div>
+    </div>
   </div>
 </section>
 
@@ -38,6 +84,23 @@
     <button data-count="2" class="sel">2</button>
     <button data-count="3">3</button>
     <button data-count="4">4</button>
+    <button data-count="5">5</button>
+    <button data-count="6">6</button>
+  </div>
+  <div id="rounds-row" hidden>
+    <div class="row-label">回合數</div>
+    <div id="rounds" class="segmented wide">
+      <button data-rounds="4">4 回合短局</button>
+      <button data-rounds="8" class="sel">8 回合標準</button>
+    </div>
+  </div>
+  <div id="start-score-row" hidden>
+    <div class="row-label">起始分</div>
+    <div id="start-score" class="segmented">
+      <button data-score="301">301</button>
+      <button data-score="501" class="sel">501</button>
+      <button data-score="701">701</button>
+    </div>
   </div>
   <div id="name-inputs"></div>
   <label id="double-out-row" class="check-row" hidden>
@@ -74,7 +137,8 @@
 
 <!-- 結算 -->
 <section id="screen-result" class="screen">
-  <h1>🏆 結算</h1>
+  <h1 id="result-title">🏆 結算</h1>
+  <p id="result-note" class="subtitle"></p>
   <div id="result-list"></div>
   <div class="actions">
     <button id="result-again" class="big-btn primary">再來一局</button>

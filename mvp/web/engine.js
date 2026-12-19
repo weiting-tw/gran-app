@@ -1,7 +1,7 @@
 // GranBoard MVP game engine: pure reducer, no DOM / BLE dependencies.
 // Used by web/app.js in the browser and by tests/engine.test.mjs in Node.
 
-export const PLAYER_COLORS = ['#ff5252', '#40c4ff', '#ffd740', '#69f0ae'];
+export const PLAYER_COLORS = ['#ff5252', '#40c4ff', '#ffd740', '#69f0ae', '#e040fb', '#ff9100'];
 
 export function makeSegment(section, segType = 'single') {
   if (section === 25) {
@@ -74,6 +74,8 @@ export function createGame(config) {
     turnStartRemaining: players[0].remaining,
     phase: 'aiming',         // aiming | turnEnd | gameEnd
     bust: false,
+    tiebreak: false,         // count-up: playing the one extra tiebreak round
+    decidedBy: null,         // count-up: 'score' | 'bestDart' | 'joint' (still tied)
     winnerIds: [],
     lastTurn: null,          // {playerId, darts, total, bust}
     history: [],             // applied events, for undo replay
@@ -101,17 +103,33 @@ function advance(state, effects) {
   if (state.current >= state.players.length) {
     state.current = 0;
     state.round++;
-    // count-up finish check happens at round boundary
+    // count-up finish check happens at round boundary.
+    // GDD tiebreak: one extra round; still tied -> highest single dart wins;
+    // still tied after that -> joint winners (game ends, no endless extra rounds).
     if (state.config.game === 'countup' && state.round > state.config.options.rounds) {
       const best = Math.max(...state.players.map((p) => p.score));
       const leaders = state.players.filter((p) => p.score === best);
-      if (leaders.length === 1) {
+      if (!state.tiebreak && leaders.length > 1) {
+        state.tiebreak = true;
+        effects.push({ kind: 'announce', text: 'TIE — EXTRA ROUND' });
+      } else {
         state.phase = 'gameEnd';
-        state.winnerIds = [leaders[0].id];
+        if (leaders.length === 1) {
+          state.winnerIds = [leaders[0].id];
+          state.decidedBy = 'score';
+        } else {
+          const bestDart = Math.max(...leaders.map((p) => p.bestDart));
+          const dartLeaders = leaders.filter((p) => p.bestDart === bestDart);
+          state.winnerIds = dartLeaders.map((p) => p.id);
+          state.decidedBy = dartLeaders.length === 1 ? 'bestDart' : 'joint';
+          effects.push({
+            kind: 'announce',
+            text: state.decidedBy === 'bestDart' ? 'BEST DART WINS' : 'JOINT WINNERS',
+          });
+        }
         effects.push({ kind: 'announce', text: 'WINNER' }, { kind: 'sound', id: 'win' });
         return;
       }
-      effects.push({ kind: 'announce', text: 'TIE — EXTRA ROUND' });
     }
     if (state.config.game === '501' && state.round > state.config.options.maxRounds) {
       const best = Math.min(...state.players.map((p) => p.remaining));

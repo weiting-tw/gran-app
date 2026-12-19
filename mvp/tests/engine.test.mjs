@@ -27,12 +27,88 @@ test('count-up: finishes after configured rounds, winner + ranking', () => {
   assert.equal(ranking(s)[0].name, 'A');
 });
 
-test('count-up: tie goes to extra round', () => {
+test('count-up: tie goes to one extra round, then best dart decides', () => {
+  let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
+  // A: 30 (best dart 20), B: 30 (best dart 10) -> tied
+  s = play(s, turn([hit(20), hit(10), { kind: 'miss' }]));
+  s = play(s, turn([hit(10), hit(10), hit(10)]));
+  assert.equal(s.phase, 'aiming');
+  assert.equal(s.tiebreak, true);
+  assert.equal(s.round, 2);
+  // extra round: both score 15, still tied on total -> A wins on best dart 20 vs 15
+  s = play(s, turn([hit(15), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(15), { kind: 'miss' }, { kind: 'miss' }]));
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p1']);
+  assert.equal(s.decidedBy, 'bestDart');
+});
+
+test('count-up: extra round can decide on score', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
   s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
   s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
-  assert.equal(s.phase, 'aiming');
-  assert.equal(s.round, 2);
+  assert.equal(s.tiebreak, true);
+  s = play(s, turn([hit(5), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(20), { kind: 'miss' }, { kind: 'miss' }]));
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p2']);
+  assert.equal(s.decidedBy, 'score');
+});
+
+test('count-up: still tied after best dart -> joint winners, game ends', () => {
+  let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
+  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p1', 'p2']);
+  assert.equal(s.decidedBy, 'joint');
+});
+
+test('count-up: 6 players rotate through a round', () => {
+  let s = createGame({ game: 'countup', players: ['A', 'B', 'C', 'D', 'E', 'F'], options: { rounds: 1 } });
+  for (let i = 0; i < 6; i++) {
+    assert.equal(s.current, i);
+    s = play(s, turn([hit(i + 1), { kind: 'miss' }, { kind: 'miss' }]));
+  }
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p6']);
+  assert.equal(new Set(s.players.map((p) => p.color)).size, 6);
+});
+
+test('count-up: 4-round short game ends after round 4', () => {
+  let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 4 } });
+  for (let r = 0; r < 4; r++) {
+    s = play(s, turn([hit(20), { kind: 'miss' }, { kind: 'miss' }]));
+    s = play(s, turn([hit(1), { kind: 'miss' }, { kind: 'miss' }]));
+    if (r < 3) assert.equal(s.phase, 'aiming');
+  }
+  assert.equal(s.phase, 'gameEnd');
+  assert.equal(s.players[0].score, 80);
+  assert.deepEqual(s.winnerIds, ['p1']);
+});
+
+test('301 / 701: start score and checkout', () => {
+  let s301 = createGame({ game: '501', players: ['A'], options: { startScore: 301 } });
+  assert.equal(s301.players[0].remaining, 301);
+  s301 = play(s301, turn([hit(20, 'triple'), hit(20, 'triple'), hit(20, 'triple')])); // 301-180=121
+  assert.equal(s301.players[0].remaining, 121);
+  s301 = play(s301, [hit(20, 'triple'), hit(17, 'triple'), hit(10)]); // 121-(60+51+10)=0 checkout
+  assert.equal(s301.phase, 'gameEnd');
+  assert.deepEqual(s301.winnerIds, ['p1']);
+
+  let s701 = createGame({ game: '501', players: ['A', 'B'], options: { startScore: 701, doubleOut: true } });
+  assert.equal(s701.players[0].remaining, 701);
+  // burn down: A scores 180 x3 rounds = 540, then 161 = T20 T17 DBULL checkout
+  for (let r = 0; r < 3; r++) {
+    s701 = play(s701, turn([hit(20, 'triple'), hit(20, 'triple'), hit(20, 'triple')]));
+    s701 = play(s701, turn([{ kind: 'miss' }, { kind: 'miss' }, { kind: 'miss' }]));
+  }
+  assert.equal(s701.players[0].remaining, 161);
+  s701 = play(s701, [hit(20, 'triple'), hit(17, 'triple'), hit(25, 'double')]);
+  assert.equal(s701.phase, 'gameEnd');
+  assert.deepEqual(s701.winnerIds, ['p1']);
 });
 
 test('count-up: TON announcement at >=100', () => {

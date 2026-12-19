@@ -23,8 +23,8 @@ tests/engine.test.mjs    Node 單元測試
 
 ## 遊戲
 
-- **Count Up**：8 回合累分（1–4 人），TON/180 慶祝，平手加賽一回合。
-- **501**：倒扣，bust（扣過頭/剩 1/Double Out 未以 Double 結尾）整回合回滾，
+- **Count Up**：4/8 回合累分（1–6 人），TON/180 慶祝，平手加賽一回合、仍平手比最高單鏢。
+- **301/501/701**：倒扣（1–4 人），bust（扣過頭/剩 1/Double Out 未以 Double 結尾）整回合回滾，
   checkout 路線提示（≤170），15 回合上限防無限局，Straight/Double Out 可選。
 - 共通：Miss / Undo / 換人觸控按鈕，鏢板 RESET 鍵 = 換人，
   回合結束顯示拔鏢提示，按換人進下一位。
@@ -78,4 +78,3 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars \
 - BLE 同時只能連一個裝置：官方 App 連著時 Pi 連不上。
 - 脫靶/彈鏢鏢板不回報，需觸控 Miss；誤判用 Undo 修正。
 - 尚未做：戰績保存/排行榜、LED 燈條、排隊模式、吹氣球（M3 之後）。
-- Count Up 平手加賽為「加賽到分出勝負」，未實作 GDD 的最高單鏢決勝。

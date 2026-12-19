@@ -27,35 +27,64 @@ const SOUNDS = {
 // ---------- setup state
 let selectedGame = 'countup';
 let playerCount = 2;
+let selectedRounds = 8;
+let selectedStartScore = 501;
 let state = null;
 let lastConfig = null;
 
 function renderNameInputs() {
   const box = $('#name-inputs');
+  const existing = [...box.querySelectorAll('input')].map((i) => i.value);
   box.innerHTML = '';
   for (let i = 0; i < playerCount; i++) {
     const input = document.createElement('input');
     input.placeholder = '玩家 ' + (i + 1) + ' 名字';
-    input.value = 'P' + (i + 1);
+    input.value = existing[i] || 'P' + (i + 1);
     input.maxLength = 12;
     box.appendChild(input);
   }
 }
 
-document.querySelectorAll('.game-card').forEach((card) => {
+function maxPlayers() { return selectedGame === 'countup' ? 6 : 4; } // GDD: Count Up 1-6, 501 1-4
+
+function syncSetup() {
+  const is501 = selectedGame === '501';
+  $('#setup-title').textContent = is501 ? selectedStartScore + ' 倒扣賽' : 'Count Up 累分挑戰';
+  $('#double-out-row').hidden = !is501;
+  $('#start-score-row').hidden = !is501;
+  $('#rounds-row').hidden = is501;
+  if (playerCount > maxPlayers()) playerCount = maxPlayers();
+  document.querySelectorAll('#player-count button').forEach((b) => {
+    b.hidden = Number(b.dataset.count) > maxPlayers();
+    b.classList.toggle('sel', Number(b.dataset.count) === playerCount);
+  });
+  renderNameInputs();
+}
+
+document.querySelectorAll('button.game-card').forEach((card) => {
   card.addEventListener('click', () => {
     selectedGame = card.dataset.game;
-    $('#setup-title').textContent = selectedGame === '501' ? '501 倒扣賽' : 'Count Up 累分挑戰';
-    $('#double-out-row').hidden = selectedGame !== '501';
-    renderNameInputs();
+    syncSetup();
     show('setup');
   });
 });
 document.querySelectorAll('#player-count button').forEach((btn) => {
   btn.addEventListener('click', () => {
     playerCount = Number(btn.dataset.count);
-    document.querySelectorAll('#player-count button').forEach((b) => b.classList.toggle('sel', b === btn));
-    renderNameInputs();
+    syncSetup();
+  });
+});
+document.querySelectorAll('#rounds button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedRounds = Number(btn.dataset.rounds);
+    document.querySelectorAll('#rounds button').forEach((b) => b.classList.toggle('sel', b === btn));
+  });
+});
+document.querySelectorAll('#start-score button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedStartScore = Number(btn.dataset.score);
+    document.querySelectorAll('#start-score button').forEach((b) => b.classList.toggle('sel', b === btn));
+    syncSetup();
   });
 });
 $('#setup-back').addEventListener('click', () => show('menu'));
@@ -64,7 +93,11 @@ $('#setup-start').addEventListener('click', () => {
   lastConfig = {
     game: selectedGame,
     players: names,
-    options: { doubleOut: $('#double-out').checked },
+    options: {
+      doubleOut: $('#double-out').checked,
+      rounds: selectedRounds,
+      startScore: selectedStartScore,
+    },
   };
   startGame(lastConfig);
 });
@@ -104,8 +137,10 @@ function render() {
   if (!state) return;
   const is501 = state.config.game === '501';
   $('#round-label').textContent = is501
-    ? `ROUND ${state.round} / ${state.config.options.maxRounds}`
-    : `ROUND ${Math.min(state.round, state.config.options.rounds)} / ${state.config.options.rounds}`;
+    ? `${state.config.options.startScore} · ROUND ${state.round} / ${state.config.options.maxRounds}`
+    : state.tiebreak
+      ? '⚔ 決勝回合 TIEBREAK'
+      : `ROUND ${Math.min(state.round, state.config.options.rounds)} / ${state.config.options.rounds}`;
 
   const box = $('#players');
   box.innerHTML = '';
@@ -150,6 +185,14 @@ function render() {
 
 function renderResult() {
   const is501 = state.config.game === '501';
+  $('#result-title').textContent = is501
+    ? `🏆 ${state.config.options.startScore} 結算`
+    : '🏆 Count Up 結算';
+  $('#result-note').textContent = !is501 && state.decidedBy === 'bestDart'
+    ? '平手加賽後以最高單鏢決勝'
+    : !is501 && state.decidedBy === 'joint'
+      ? '加賽與最高單鏢皆平手，並列冠軍'
+      : '';
   const list = $('#result-list');
   list.innerHTML = '';
   ranking(state).forEach((p, i) => {
@@ -157,7 +200,7 @@ function renderResult() {
     row.className = 'result-row' + (state.winnerIds.includes(p.id) ? ' first' : '');
     row.innerHTML = `<span class="rank">${i + 1}</span>
       <span class="rname" style="color:${p.color}">${escapeHtml(p.name)}${state.winnerIds.includes(p.id) ? ' 👑' : ''}</span>
-      <span class="rscore">${is501 ? '剩 ' + p.remaining : p.score}</span>`;
+      <span class="rscore">${is501 ? '剩 ' + p.remaining : p.score + '（最高單鏢 ' + p.bestDart + '）'}</span>`;
     list.appendChild(row);
   });
   show('result');

@@ -21,18 +21,27 @@ header {
 .screen { display: none; padding: 24px 40px; height: calc(100% - 68px); overflow-y: auto; }
 .screen.active { display: flex; flex-direction: column; align-items: center; }
 
-.attract { font-size: 84px; margin-top: 6vh; animation: pulse 2.2s ease-in-out infinite; }
+.attract { font-size: 72px; margin-top: 2vh; animation: pulse 2.2s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: .88; } }
 .subtitle { font-size: 28px; color: #aab4ff; margin: 12px 0 40px; }
-.game-cards { display: flex; gap: 32px; }
+#result-note { margin: 0 0 20px; }
+#result-note:empty { display: none; }
+.category { width: 100%; max-width: 1240px; margin-bottom: 36px; }
+.category-title {
+  font-size: 30px; font-weight: 900; letter-spacing: 2px; color: #ffd740;
+  border-bottom: 3px solid #5b6abf; padding-bottom: 8px; margin-bottom: 18px;
+}
+.game-cards { display: flex; gap: 32px; flex-wrap: wrap; }
 .game-card {
-  width: 380px; height: 260px; border-radius: 24px; border: 3px solid #5b6abf;
+  width: 380px; height: 220px; border-radius: 24px; border: 3px solid #5b6abf;
   background: linear-gradient(160deg, #2a3577, #141b45); color: #fff; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   transition: transform .15s;
 }
 .game-card:active { transform: scale(.96); }
-.game-name { font-size: 56px; font-weight: 900; }
+.game-card.soon { opacity: .45; border-style: dashed; cursor: default; }
+.game-card.soon:active { transform: none; }
+.game-name { font-size: 44px; font-weight: 900; text-align: center; padding: 0 16px; }
 .game-desc { font-size: 22px; color: #c5ccff; }
 
 h2 { font-size: 48px; margin: 16px 0 24px; }
@@ -43,6 +52,9 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
   border: 3px solid #5b6abf; background: #232c5c; color: #fff; cursor: pointer;
 }
 .segmented button.sel { background: #ff5252; border-color: #ff8a80; }
+.segmented.wide button { width: 260px; font-size: 30px; }
+#rounds-row, #start-score-row { display: flex; flex-direction: column; align-items: center; }
+#rounds-row[hidden], #start-score-row[hidden] { display: none; }
 #name-inputs { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
 #name-inputs input {
   width: 420px; height: 64px; font-size: 28px; padding: 0 18px; border-radius: 14px;
