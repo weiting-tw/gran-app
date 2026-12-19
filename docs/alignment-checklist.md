@@ -30,7 +30,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | 排隊擂台 Queue King | PARTY | M3 | 已實作（待實機） |
 | Cricket | CLASSIC | M3.5 | 已實作（待實機） |
 | Random 3 | SKILL | M3.5 | 已實作（待實機） |
-| Target Rush | ARCADE | M4 | 未開始 |
+| Target Rush | ARCADE | M4 | 已實作（待實機） |
 | Hot Potato | PARTY | M4 | 未開始 |
 | Steal | BATTLE | M4 | 未開始 |
 | Chaos | PARTY | M4 | 未開始 |
@@ -88,3 +88,13 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢（待實機）
 - [x] 斷線凍結不丟分（共用機制）
 - [ ] 待補：鏢盤示意圖標示目標位置、Sniper / Double Trouble / Triple Master 三個參數化入口
+
+### Target Rush 目標快閃
+
+- [x] 規則與 GDD-6 一致：1–4 人、4 回合 12 鏢、每鏢一個目標（以鏢為節奏、不計秒）、命中 10/20/30、BULL 目標 25/50、沒中目標得個位數、Miss 0、連擊跨回合保留、三鏢全中「完美快閃」+30、後段 Double / Triple / BULL 目標比例提高
+- [x] 連擊加分定義：連續第 n 個命中額外 +5×(n−1)（GDD 寫「連擊數 ×5」，第一個命中還不算連擊）
+- [x] Miss / Undo / 換人可用；目標由 seed 產生，Undo 回到同一組目標
+- [x] 單元測試覆蓋目標難度、計分、連擊、跨回合、Undo、結束
+- [ ] Pi 3B 720p 畫面流暢（待實機）
+- [x] 斷線凍結不丟分（共用機制）
+- [ ] 待補：鏢盤示意圖高亮目標、連擊彈跳動畫

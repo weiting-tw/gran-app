@@ -161,6 +161,15 @@ test('Random 3: banner shows three targets and marks the first throw', async ({ 
   await page.click('#player-count button[data-count="1"]');
   await page.click('#setup-start');
   await expect(page.locator('#banner')).toContainText('目標：▶');
+  await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 6'); // game default, not Count Up's 8
   await page.click('#btn-miss');
   await expect(page.locator('#banner')).toContainText('✗');
+});
+
+test('Target Rush: banner shows the three targets of the turn', async ({ page }) => {
+  await page.click('button.game-card[data-game="targetrush"]');
+  await page.click('#player-count button[data-count="1"]');
+  await page.click('#setup-start');
+  await expect(page.locator('#banner')).toContainText('目標：▶');
+  await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 4');
 });
