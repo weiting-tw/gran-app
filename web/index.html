@@ -51,7 +51,7 @@
   <div class="category">
     <h3 class="category-title">ARCADE 街機娛樂</h3>
     <div class="game-cards">
-      <div class="game-card soon"><span class="game-name">吹氣球 Balloon Pop</span><span class="game-desc">即將推出</span></div>
+      <button class="game-card" data-game="balloon"><span class="game-name">吹氣球 Balloon Pop</span><span class="game-desc">灌氣到 100 · BULL 放對手的氣 · 2–4 人</span></button>
       <div class="game-card soon"><span class="game-name">Target Rush 目標快閃</span><span class="game-desc">即將推出</span></div>
     </div>
   </div>
@@ -92,14 +92,14 @@
     <button data-count="5">5</button>
     <button data-count="6">6</button>
   </div>
-  <div id="rounds-row" hidden>
+  <div id="rounds-row" data-games="countup" hidden>
     <div class="row-label">回合數</div>
     <div id="rounds" class="segmented wide">
       <button data-rounds="4">4 回合短局</button>
       <button data-rounds="8" class="sel">8 回合標準</button>
     </div>
   </div>
-  <div id="start-score-row" hidden>
+  <div id="start-score-row" data-games="501" hidden>
     <div class="row-label">起始分</div>
     <div id="start-score" class="segmented">
       <button data-score="301">301</button>
@@ -108,7 +108,7 @@
     </div>
   </div>
   <div id="name-inputs"></div>
-  <label id="double-out-row" class="check-row" hidden>
+  <label id="double-out-row" class="check-row" data-games="501" hidden>
     <input type="checkbox" id="double-out"> Double Out（必須以 Double 結尾）
   </label>
   <div class="actions">
@@ -124,6 +124,7 @@
     <span id="announce"></span>
     <button id="game-quit" class="small-btn">結束</button>
   </div>
+  <div id="banner" hidden></div>
   <div id="players"></div>
   <div id="turn-bar">
     <div id="darts"></div>
@@ -150,6 +151,14 @@
     <button id="result-menu" class="big-btn ghost">回主選單</button>
   </div>
 </section>
+
+<!-- 選人（吹氣球攻擊等） -->
+<div id="picker" hidden>
+  <div class="picker-box">
+    <div id="picker-prompt"></div>
+    <div id="picker-options"></div>
+  </div>
+</div>
 
 <!-- 鏢板斷線：凍結畫面，分數已存 -->
 <div id="freeze" hidden>

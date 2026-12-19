@@ -1,4 +1,4 @@
-import { createGame, applyEvent, makeSegment, ranking, getGame } from './engine.js';
+import { createGame, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
 import { saveGame, loadGame, clearGame } from './session.js';
 
 const store = window.localStorage;
@@ -48,18 +48,20 @@ function renderNameInputs() {
   }
 }
 
-function maxPlayers() { return getGame(selectedGame).players.max; }
-
 function syncSetup() {
-  const is501 = selectedGame === '501';
-  $('#setup-title').textContent = is501 ? selectedStartScore + ' 倒扣賽' : 'Count Up 累分挑戰';
-  $('#double-out-row').hidden = !is501;
-  $('#start-score-row').hidden = !is501;
-  $('#rounds-row').hidden = is501;
-  if (playerCount > maxPlayers()) playerCount = maxPlayers();
+  const def = getGame(selectedGame);
+  $('#setup-title').textContent = selectedGame === '501'
+    ? selectedStartScore + ' 倒扣賽'
+    : `${def.name.en} ${def.name.zh}`;
+  // option rows declare which games they belong to: data-games="countup 501"
+  document.querySelectorAll('#screen-setup [data-games]').forEach((row) => {
+    row.hidden = !row.dataset.games.split(' ').includes(selectedGame);
+  });
+  playerCount = Math.min(def.players.max, Math.max(def.players.min, playerCount));
   document.querySelectorAll('#player-count button').forEach((b) => {
-    b.hidden = Number(b.dataset.count) > maxPlayers();
-    b.classList.toggle('sel', Number(b.dataset.count) === playerCount);
+    const n = Number(b.dataset.count);
+    b.hidden = n > def.players.max || n < def.players.min;
+    b.classList.toggle('sel', n === playerCount);
   });
   renderNameInputs();
 }
@@ -106,7 +108,8 @@ $('#setup-start').addEventListener('click', () => {
 });
 
 function startGame(config) {
-  state = createGame(config);
+  // fresh seed per game; replay (undo / resume) reuses the one stored in config
+  state = createGame({ ...config, options: { ...config.options, seed: newSeed() } });
   pendingChangeUntil = 0;
   saveGame(store, state);
   show('game');
@@ -115,6 +118,8 @@ function startGame(config) {
 
 function leaveGame() {
   state = null;
+  clearTimeout(pickerTimer);
+  $('#picker').hidden = true;
   clearTimeout(resultTimer);
   clearGame(store);
   setFrozen(false);
@@ -194,6 +199,9 @@ function render() {
   if (!state) return;
   const view = getGame(state.config.game).view;
   $('#round-label').textContent = view.roundLabel(state);
+  const banner = view.banner ? view.banner(state) : '';
+  $('#banner').textContent = banner;
+  $('#banner').hidden = !banner;
 
   const box = $('#players');
   box.innerHTML = '';
@@ -202,7 +210,12 @@ function render() {
     const div = document.createElement('div');
     div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated ? ' out' : '');
     div.style.setProperty('--pc', p.color);
-    div.innerHTML = `<div class="pname">${escapeHtml(p.name)}</div>
+    const meter = view.meter
+      ? `<div class="meter"><div class="meter-fill" style="transform:scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})"></div></div>`
+      : '';
+    const badge = view.badge ? view.badge(p, state) : '';
+    div.innerHTML = `<div class="pname">${escapeHtml(p.name)}${badge ? ' <span class="badge">' + escapeHtml(badge) + '</span>' : ''}</div>
+      ${meter}
       <div class="pscore">${escapeHtml(String(view.score(p, state)))}</div>
       <div class="psub">${escapeHtml(view.sub(p, state, isCurrent))}</div>`;
     box.appendChild(div);
@@ -232,7 +245,41 @@ function render() {
   } else {
     hint.textContent = '';
   }
+  renderPicker(view);
   $('#btn-change').textContent = state.phase === 'turnEnd' ? '下一位 ▶' : pendingChange ? '確認換人 ▶' : '換人 ▶';
+}
+
+// ---------- touch picker for the selectTarget phase (e.g. balloon attack)
+let pickerTimer = null;
+let pickerKey = '';
+function renderPicker(view) {
+  const picker = $('#picker');
+  const active = state && state.phase === 'selectTarget' && view.selectTarget;
+  if (!active) {
+    picker.hidden = true;
+    clearTimeout(pickerTimer);
+    pickerKey = '';
+    return;
+  }
+  const st = view.selectTarget;
+  const key = state.history.length + ':' + state.current;
+  if (key === pickerKey) return; // already showing this pick
+  pickerKey = key;
+  $('#picker-prompt').textContent = st.prompt(state);
+  const box = $('#picker-options');
+  box.innerHTML = '';
+  for (const opt of st.options(state)) {
+    const b = document.createElement('button');
+    b.className = 'big-btn';
+    b.textContent = opt.label;
+    b.addEventListener('click', () => dispatch({ kind: 'selectTarget', playerId: opt.id }));
+    box.appendChild(b);
+  }
+  picker.hidden = false;
+  clearTimeout(pickerTimer);
+  pickerTimer = setTimeout(() => {
+    if (state && state.phase === 'selectTarget') dispatch({ kind: 'selectTarget', playerId: st.auto(state) });
+  }, st.timeoutMs ?? 10_000);
 }
 
 function renderResult() {

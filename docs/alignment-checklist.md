@@ -26,7 +26,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 |---|---|---|---|
 | Count Up | CLASSIC | M2 MVP | 已對齊（待實機） |
 | 501（301/501/701） | CLASSIC | M2 MVP | 已對齊（待實機） |
-| 吹氣球 Balloon Pop | ARCADE | M3 | 未開始 |
+| 吹氣球 Balloon Pop | ARCADE | M3 | 已實作（待實機） |
 | 排隊擂台 Queue King | PARTY | M3 | 未開始 |
 | Cricket | CLASSIC | M3.5 | 未開始 |
 | Random 3 | SKILL | M3.5 | 未開始 |
@@ -52,3 +52,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [x] 模擬注入可完整跑完一局；單元測試覆蓋計分、bust、勝敗、平手決勝；Playwright 畫面測試跑完整局
 - [ ] Pi 3B 720p 畫面流暢（待實機；動畫只用 transform/opacity）
 - [x] 斷線凍結不丟分：每次輸入存本機（設定 + 事件歷史），重新整理或 kiosk 當掉後主選單可「繼續上一局」；鏢板斷線時畫面凍結提示，重連自動繼續（待實機驗證 BLE 斷線）
+
+### 吹氣球 Balloon Pop
+
+- [x] 規則與 GDD-4 一致：2–4 人、初始 10 目標 100、每回合換灌氣區（全員相同、不連續重複）、指定區 +10/+20/+30、其他區加個位數、BULL −25 / DBULL −50 選對手、≤0 爆破淘汰、三鏢全中大灌氣 +10、12 回合上限比大小
+- [x] Miss / Undo / 換人可用；Undo 可退回爆破與選人；攻擊選人 10 秒沒選自動打最大氣球
+- [x] 單元測試覆蓋灌氣、大灌氣、吹滿獲勝、攻擊選人、爆破跳過、回合上限；隨機以 seed 產生，Undo / 繼續上一局重播結果一致
+- [ ] Pi 3B 720p 畫面流暢（待實機；氣球用 transform scale）
+- [x] 斷線凍結不丟分（共用機制）
+- [ ] 美術待補：爆破碎片動畫、鏢盤示意圖高亮灌氣區（目前以大字標示）
