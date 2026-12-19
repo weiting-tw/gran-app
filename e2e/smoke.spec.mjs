@@ -42,16 +42,19 @@ test('Count Up solo: 180 then finish 4 rounds to the result screen', async ({ pa
 test('301: deduct, checkout hint, undo restores', async ({ page }) => {
   await page.click('button.game-card[data-game="501"]');
   await page.click('#start-score button[data-score="301"]');
-  await page.click('#player-count button[data-count="2"]');
+  await page.click('#player-count button[data-count="1"]');
   await page.click('#setup-start');
 
+  const remaining = page.locator('#players .pscore').first();
   for (let i = 0; i < 3; i++) await simHit(page, T20);
-  await expect(page.locator('#players .pscore').first()).toHaveText('121');
-  await page.click('#btn-undo');
-  await expect(page.locator('#players .pscore').first()).toHaveText('181');
-  await expect(page.locator('#hint')).toBeEmpty();
-  await simHit(page, T20);
+  await expect(remaining).toHaveText('121');
+  await page.click('#btn-change'); // round 2, 121 left: inside checkout range
   await expect(page.locator('#hint')).toContainText('Checkout 路線');
+
+  await simHit(page, T20);
+  await expect(remaining).toHaveText('61');
+  await page.click('#btn-undo');
+  await expect(remaining).toHaveText('121');
 });
 
 test('quitting right after the game ends does not crash', async ({ page }) => {
