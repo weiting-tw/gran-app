@@ -119,3 +119,20 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 .result-row .rname { flex: 1; font-weight: 800; }
 .result-row .rscore { font-weight: 900; font-size: 40px; }
 .player.out { opacity: .35; }
+
+#resume-bar {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: center;
+  background: rgba(255, 215, 64, .12); border: 2px solid #ffd740; border-radius: 18px;
+  padding: 14px 24px; margin-bottom: 32px; font-size: 24px;
+}
+#resume-bar[hidden], #freeze[hidden] { display: none; }
+#freeze {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 8, 25, .82);
+}
+.freeze-box {
+  background: #141b45; border: 3px solid #ff5252; border-radius: 24px;
+  padding: 36px 48px; text-align: center; font-size: 26px; max-width: 760px;
+}
+.freeze-title { font-size: 48px; font-weight: 900; color: #ff5252; margin-bottom: 12px; animation: pulse 2.2s ease-in-out infinite; }
+.freeze-box p { margin-bottom: 24px; }

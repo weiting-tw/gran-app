@@ -17,6 +17,11 @@
 <section id="screen-menu" class="screen active">
   <h1 class="attract">投鏢大挑戰</h1>
   <p class="subtitle">選擇遊戲開始</p>
+  <div id="resume-bar" hidden>
+    <span id="resume-text"></span>
+    <button id="resume-go" class="big-btn primary">繼續上一局</button>
+    <button id="resume-drop" class="big-btn ghost">放棄</button>
+  </div>
 
   <div class="category">
     <h3 class="category-title">CLASSIC 經典競技</h3>
@@ -145,6 +150,15 @@
     <button id="result-menu" class="big-btn ghost">回主選單</button>
   </div>
 </section>
+
+<!-- 鏢板斷線：凍結畫面，分數已存 -->
+<div id="freeze" hidden>
+  <div class="freeze-box">
+    <div class="freeze-title">鏢板斷線</div>
+    <p>分數已保存，鏢板重新連上後會自動繼續。</p>
+    <button id="freeze-continue" class="big-btn ghost">先用觸控繼續</button>
+  </div>
+</div>
 
 <script type="module" src="app.js"></script>
 </body>

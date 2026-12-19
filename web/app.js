@@ -1,4 +1,7 @@
 import { createGame, applyEvent, makeSegment, ranking, getGame } from './engine.js';
+import { saveGame, loadGame, clearGame } from './session.js';
+
+const store = window.localStorage;
 
 const $ = (s) => document.querySelector(s);
 const screens = ['menu', 'setup', 'game', 'result'];
@@ -104,8 +107,58 @@ $('#setup-start').addEventListener('click', () => {
 
 function startGame(config) {
   state = createGame(config);
+  pendingChangeUntil = 0;
+  saveGame(store, state);
   show('game');
   render();
+}
+
+function leaveGame() {
+  state = null;
+  clearTimeout(resultTimer);
+  clearGame(store);
+  setFrozen(false);
+  renderResumeBar();
+  show('menu');
+}
+
+// ---------- resume a game interrupted by reload / kiosk crash
+function renderResumeBar() {
+  const saved = loadGame(store);
+  $('#resume-bar').hidden = !saved;
+  if (saved) {
+    const view = getGame(saved.state.config.game).view;
+    const names = saved.state.players.map((p) => p.name).join('、');
+    $('#resume-text').textContent = `${view.title(saved.state)} · ${view.roundLabel(saved.state)} · ${names}`;
+  }
+}
+$('#resume-go').addEventListener('click', () => {
+  const saved = loadGame(store);
+  if (!saved) return renderResumeBar();
+  state = saved.state;
+  lastConfig = state.config;
+  pendingChangeUntil = 0;
+  show('game');
+  render();
+});
+$('#resume-drop').addEventListener('click', () => { clearGame(store); renderResumeBar(); });
+renderResumeBar();
+
+// ---------- early change player needs a second press (防誤觸換人鍵)
+const CHANGE_CONFIRM_MS = 3000;
+let pendingChangeUntil = 0;
+let pendingChangeTimer = null;
+function requestChangePlayer() {
+  if (!state) return;
+  const early = state.phase === 'aiming' && state.darts.length < 3;
+  if (early && Date.now() > pendingChangeUntil) {
+    pendingChangeUntil = Date.now() + CHANGE_CONFIRM_MS;
+    clearTimeout(pendingChangeTimer);
+    pendingChangeTimer = setTimeout(render, CHANGE_CONFIRM_MS + 50);
+    render();
+    return;
+  }
+  dispatch({ kind: 'changePlayer' });
 }
 
 // ---------- engine dispatch + effects
@@ -113,6 +166,8 @@ function dispatch(event) {
   if (!state) return;
   const result = applyEvent(state, event);
   state = result.state;
+  pendingChangeUntil = 0;
+  saveGame(store, state);
   for (const fx of result.effects) {
     if (fx.kind === 'sound' && SOUNDS[fx.id]) SOUNDS[fx.id]();
     if (fx.kind === 'announce') announce(fx.text);
@@ -164,7 +219,10 @@ function render() {
   }
 
   const hint = $('#hint');
-  if (state.phase === 'turnEnd') {
+  const pendingChange = state.phase === 'aiming' && Date.now() <= pendingChangeUntil;
+  if (pendingChange) {
+    hint.textContent = `還有 ${3 - state.darts.length} 鏢沒投，再按一次換人確認（沒投的算 Miss）`;
+  } else if (state.phase === 'turnEnd') {
     const lt = state.lastTurn;
     hint.textContent = lt
       ? `${state.players.find((p) => p.id === lt.playerId).name} 本回合 ${lt.bust ? 'BUST 作廢' : lt.total + ' 分'} — 拔鏢後按換人（或鏢板 RESET 鍵）`
@@ -174,7 +232,7 @@ function render() {
   } else {
     hint.textContent = '';
   }
-  $('#btn-change').textContent = state.phase === 'turnEnd' ? '下一位 ▶' : '換人 ▶';
+  $('#btn-change').textContent = state.phase === 'turnEnd' ? '下一位 ▶' : pendingChange ? '確認換人 ▶' : '換人 ▶';
 }
 
 function renderResult() {
@@ -203,9 +261,9 @@ function escapeHtml(s) {
 
 $('#btn-miss').addEventListener('click', () => dispatch({ kind: 'miss' }));
 $('#btn-undo').addEventListener('click', () => dispatch({ kind: 'undo' }));
-$('#btn-change').addEventListener('click', () => dispatch({ kind: 'changePlayer' }));
-$('#game-quit').addEventListener('click', () => { state = null; show('menu'); });
-$('#result-menu').addEventListener('click', () => { state = null; show('menu'); });
+$('#btn-change').addEventListener('click', requestChangePlayer);
+$('#game-quit').addEventListener('click', leaveGame);
+$('#result-menu').addEventListener('click', leaveGame);
 $('#result-again').addEventListener('click', () => startGame(lastConfig));
 
 // ---------- simulated dartboard (clickable SVG)
@@ -258,6 +316,17 @@ $('#sim-toggle').addEventListener('click', () => {
   $('#sim-toggle').textContent = '模擬鏢盤：' + (simOn ? '開' : '關');
 });
 
+// ---------- board disconnect: freeze the game, scores are already saved
+let boardEverConnected = false;
+let freezeDismissed = false;
+function setFrozen(lost) {
+  // only freeze a game that was being played on a real board
+  const visible = lost && boardEverConnected && !freezeDismissed && state && state.phase !== 'gameEnd';
+  $('#freeze').hidden = !visible;
+  if (!lost) freezeDismissed = false;
+}
+$('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; $('#freeze').hidden = true; });
+
 // ---------- bridge WebSocket (auto-reconnect)
 function connectBridge() {
   const host = location.hostname || 'localhost';
@@ -269,16 +338,19 @@ function connectBridge() {
       const el = $('#board-status');
       el.textContent = ev.connected ? '鏢板已連線' : '鏢板未連線';
       el.className = 'status ' + (ev.connected ? 'on' : 'off');
+      if (ev.connected) boardEverConnected = true;
+      setFrozen(!ev.connected);
     } else if (ev.type === 'hit') {
       dispatch({ kind: 'hit', segment: makeSegment(ev.section, ev.segType) });
     } else if (ev.type === 'changePlayer') {
-      dispatch({ kind: 'changePlayer' });
+      requestChangePlayer();
     }
   };
   ws.onclose = () => {
     const el = $('#board-status');
     el.textContent = '橋接未連線（模擬模式可用）';
     el.className = 'status off';
+    setFrozen(true);
     setTimeout(connectBridge, 3000);
   };
   ws.onerror = () => ws.close();
