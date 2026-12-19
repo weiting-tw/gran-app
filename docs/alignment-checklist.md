@@ -32,7 +32,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | Random 3 | SKILL | M3.5 | 已實作（待實機） |
 | Target Rush | ARCADE | M4 | 已實作（待實機） |
 | Hot Potato | PARTY | M4 | 未開始 |
-| Steal | BATTLE | M4 | 未開始 |
+| Steal | BATTLE | M4 | 已實作（待實機） |
 | Chaos | PARTY | M4 | 未開始 |
 
 ## 每款遊戲完成定義（對齊檢查）
@@ -98,3 +98,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢（待實機）
 - [x] 斷線凍結不丟分（共用機制）
 - [ ] 待補：鏢盤示意圖高亮目標、連擊彈跳動畫
+
+### Steal 竊分大盜
+
+- [x] 規則與 GDD-8 一致：2–4 人、初始 200、6 回合；Single 自己加分；Double / Triple 加分並從首富對手偷同樣分數（同分偷順位下一位）；BULL +25；DBULL +50 並向每位對手各收 10；分數可為負；同一鏢的增減一起結算；平手加賽一回合
+- [x] Miss / Undo / 換人可用
+- [x] 單元測試覆蓋加分、竊取對象、同分順位、DBULL、負分、Undo、平手加賽
+- [ ] Pi 3B 720p 畫面流暢（待實機）
+- [x] 斷線凍結不丟分（共用機制）
+- [ ] 待補：分數從對手飛向自己的動畫、負分頭像灰階

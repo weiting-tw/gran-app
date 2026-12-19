@@ -173,3 +173,12 @@ test('Target Rush: banner shows the three targets of the turn', async ({ page })
   await expect(page.locator('#banner')).toContainText('目標：▶');
   await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 4');
 });
+
+test('Steal: a triple robs the richest opponent', async ({ page }) => {
+  await page.click('button.game-card[data-game="steal"]');
+  await page.click('#player-count button[data-count="2"]');
+  await page.click('#setup-start');
+  await simHit(page, T20);
+  await expect(page.locator('#players .pscore').nth(0)).toHaveText('320');
+  await expect(page.locator('#players .pscore').nth(1)).toHaveText('140');
+});
