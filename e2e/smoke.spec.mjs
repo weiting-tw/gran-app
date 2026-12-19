@@ -203,3 +203,24 @@ test('Chaos: the round rule card is shown', async ({ page }) => {
   await expect(page.locator('#banner')).toContainText('🃏');
   await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 6');
 });
+
+test('finished games land on the leaderboard (no bridge: local history)', async ({ page }) => {
+  await page.click('button.game-card[data-game="countup"]');
+  await page.click('#player-count button[data-count="1"]');
+  await page.click('#rounds button[data-rounds="4"]');
+  await page.click('#setup-start');
+  for (let i = 0; i < 3; i++) await simHit(page, T20);
+  await page.click('#btn-change');
+  for (let round = 2; round <= 4; round++) {
+    for (let d = 0; d < 3; d++) await page.click('#btn-miss');
+    await page.click('#btn-change');
+  }
+  await expect(page.locator('#screen-result')).toHaveClass(/active/);
+  await page.click('#result-menu');
+  await page.click('#open-board');
+  await expect(page.locator('#board-content')).toContainText('Count Up 4 回合');
+  await expect(page.locator('#board-content')).toContainText('180');
+  await page.reload();
+  await page.click('#open-board');
+  await expect(page.locator('#board-content')).toContainText('180'); // kept across reloads
+});

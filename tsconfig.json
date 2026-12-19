@@ -11,5 +11,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["web/engine.js", "web/session.js", "web/queue.js", "web/engine/**/*.js", "web/games/**/*.js", "tests/**/*.mjs"]
+  "include": ["web/engine.js", "web/session.js", "web/stats.js", "web/queue.js", "web/engine/**/*.js", "web/games/**/*.js", "tests/**/*.mjs"]
 }

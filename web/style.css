@@ -185,3 +185,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 #game-table td { font-weight: 900; font-size: 30px; }
 #game-table .cur { background: rgba(255,255,255,.1); }
 #game-table tr.closed { opacity: .35; }
+
+#open-board { margin: -24px 0 24px; }
+#board-content { width: 100%; max-width: 900px; }
+.board-section { margin-bottom: 28px; }

@@ -94,6 +94,8 @@ export default registerGame({
 
   ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score || b.bestCombo - a.bestCombo),
 
+  board: { score: (p) => p.score },
+
   view: {
     title: () => 'Target Rush',
     roundLabel: (s) => `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,

@@ -57,6 +57,12 @@ export default registerGame({
 
   ranking: byScore,
 
+  board: {
+    score: (p) => p.score,
+    key: (s) => `countup-${s.config.options.rounds}`,
+    title: (s) => `Count Up ${s.config.options.rounds} 回合`,
+  },
+
   view: {
     title: () => 'Count Up',
     roundLabel: (s) =>

@@ -14,6 +14,10 @@ JSON events to WebSocket clients:
 Clients may inject fake hits (simulation): send {"type":"inject",
 "section":20,"segType":"triple"} or {"type":"inject","shortName":"T20"}.
 
+Match history (SQLite, see stats.py):
+  {"type":"saveMatch","match":{...}}  -> {"type":"matchSaved","id":"..."}
+  {"type":"history"}                  -> {"type":"history","records":[...]}
+
 Usage:
   python3 bridge.py                 # real board, auto-reconnect
   python3 bridge.py --simulate      # no board; stdin lines like T20 / BULL /
@@ -28,12 +32,14 @@ import time
 
 import websockets
 
+import stats
 from segments import SEGMENT_MAPPING
 
 SERVICE_UUID = "442f1570-8a00-9a28-cbe1-e1d4212d53eb"
 
 clients: set = set()
 board_connected = False
+db = None  # sqlite3 connection, opened in main()
 
 
 def now_ms() -> int:
@@ -100,6 +106,18 @@ def inject_segment(msg):
     return parse_short_name(prefix + ("BULL" if section == 25 else str(section)))
 
 
+def handle_request(msg, conn):
+    """Answer a client request that needs a reply (match history); None otherwise."""
+    if not isinstance(msg, dict) or conn is None:
+        return None
+    if msg.get("type") == "saveMatch":
+        saved = stats.save_match(conn, msg.get("match"))
+        return {"type": "matchSaved", "id": saved} if saved else {"type": "matchRejected"}
+    if msg.get("type") == "history":
+        return {"type": "history", "records": stats.history(conn)}
+    return None
+
+
 async def ws_handler(ws) -> None:
     clients.add(ws)
     try:
@@ -112,6 +130,10 @@ async def ws_handler(ws) -> None:
             seg = inject_segment(msg)
             if seg:
                 await broadcast(segment_event(seg, raw="inject"))
+                continue
+            reply = handle_request(msg, db)
+            if reply is not None:
+                await ws.send(json.dumps(reply, ensure_ascii=False))
     except websockets.ConnectionClosed:
         pass
     finally:
@@ -197,9 +219,11 @@ async def main() -> None:
     parser.add_argument("--simulate", action="store_true", help="no board; stdin injection")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--db", default="~/.local/share/granboard/stats.db", help="match history (SQLite)")
     args = parser.parse_args()
 
-    global board_connected
+    global board_connected, db
+    db = stats.open_db(args.db)
     if args.simulate:
         board_connected = True  # pretend board present so UI shows connected
 

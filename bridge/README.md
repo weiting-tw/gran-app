@@ -15,6 +15,15 @@
 
 前端也可送 `{"type":"inject","shortName":"T20"}` 注入假命中（模擬測試）。
 
+戰績（SQLite，`stats.py`，預設 `~/.local/share/granboard/stats.db`，可用 `--db` 改）：
+
+```json
+{"type":"saveMatch","match":{"id":"...","game":"countup","board":"countup-8","title":"Count Up 8 回合","playedAt":0,"players":[{"name":"A","rank":1,"won":true,"score":300,"label":"300"}]}}
+{"type":"history"}
+```
+
+分別回 `{"type":"matchSaved","id":"..."}`（格式不對回 `matchRejected`）與 `{"type":"history","records":[...]}`（最近 1000 場）。
+
 ## Pi 3B 安裝與啟動
 
 ```bash

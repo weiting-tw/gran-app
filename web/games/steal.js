@@ -94,6 +94,8 @@ export default registerGame({
 
   ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score || b.stolen - a.stolen),
 
+  board: { score: (p) => p.score },
+
   view: {
     title: () => 'Steal',
     roundLabel: (s) =>

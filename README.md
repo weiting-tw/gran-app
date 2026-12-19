@@ -8,7 +8,7 @@
 - 實作對齊檢查表：[docs/alignment-checklist.md](docs/alignment-checklist.md)
 - 開發輔助 skills：[docs/skills.md](docs/skills.md)
 
-目前可玩：Count Up、301/501/701。
+目前可玩（優先 10 款全部）：Count Up、301/501/701、Cricket、吹氣球、排隊擂台、Random 3、Target Rush、Hot Potato、Steal、Chaos；附戰績保存與排行榜。各款對齊狀態見對齊檢查表。
 
 ## 架構
 
@@ -46,8 +46,17 @@ bridge/tests/            橋接測試（pytest）
 - **Count Up**：4/8 回合累分（1–6 人），TON/180 慶祝，平手加賽一回合、仍平手比最高單鏢。
 - **301/501/701**：倒扣（1–4 人），bust（扣過頭；Double Out 另含剩 1、未以 Double 結尾）整回合回滾，
   checkout 路線提示（≤170），15 回合上限防無限局，Straight/Double Out 可選。
-- 共通：Miss / Undo / 換人觸控按鈕，鏢板 RESET 鍵 = 換人，
-  回合結束顯示拔鏢提示，按換人進下一位。
+- **Cricket**：15–20 與 BULL 開格、溢出得分、封鎖（2–4 人）。
+- **吹氣球**：灌氣到 100，BULL 放對手的氣（2–4 人）。
+- **排隊擂台**：多人排隊、勝者續打，內嵌 Count Up 4 回合或 301（3 人以上）。
+- **Random 3**：每回合 3 個目標依序打（1–4 人）。
+- **Target Rush**：每鏢一個目標、連擊加分（1–4 人）。
+- **Hot Potato**：打中指定區傳炸彈，倒數歸零出局（3–6 人）。
+- **Steal**：Double / Triple 偷首富的分（2–4 人）。
+- **Chaos**：每回合一張規則卡（2–6 人）。
+- 共通：Miss / Undo / 換人觸控按鈕，鏢板 RESET 鍵 = 換人（未投滿 3 鏢要再按一次確認），
+  回合結束顯示拔鏢提示，按換人進下一位；重新整理或當機後可「繼續上一局」；
+  每局成績存本機並同步到橋接的 SQLite，主選單有排行榜。
 
 ## 一般電腦模擬測試（無鏢板）
 

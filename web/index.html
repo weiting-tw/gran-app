@@ -17,6 +17,7 @@
 <section id="screen-menu" class="screen active">
   <h1 class="attract">投鏢大挑戰</h1>
   <p class="subtitle">選擇遊戲開始</p>
+  <button id="open-board" class="small-btn">🏆 排行榜</button>
   <div id="resume-bar" hidden>
     <span id="resume-text"></span>
     <button id="resume-go" class="big-btn primary">繼續上一局</button>
@@ -138,6 +139,16 @@
     <button id="queue-back" class="big-btn ghost">返回</button>
     <button id="queue-end" class="big-btn ghost" hidden>結束擂台</button>
     <button id="queue-start" class="big-btn primary">開始擂台</button>
+  </div>
+</section>
+
+<!-- 排行榜 -->
+<section id="screen-board" class="screen">
+  <h1>🏆 排行榜</h1>
+  <p id="board-sync" class="subtitle"></p>
+  <div id="board-content"></div>
+  <div class="actions">
+    <button id="board-back" class="big-btn ghost">回主選單</button>
   </div>
 </section>
 
