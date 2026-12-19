@@ -63,6 +63,13 @@
  * @property {(p: Player, s: GameState) => string} [badge]           short tag on the card (e.g. 💣, 👑)
  * @property {(s: GameState) => string} [banner]                     big line above the cards (target, rule card)
  * @property {SelectTargetView} [selectTarget]                       touch picker shown in the selectTarget phase
+ * @property {(s: GameState) => GameTable} [table]                    grid under the cards (e.g. Cricket marks)
+ */
+
+/**
+ * @typedef {object} GameTable
+ * @property {string[]} columns          header per column (first column is the row label)
+ * @property {{ label: string, cells: string[], closed?: boolean }[]} rows
  */
 
 /**

@@ -28,7 +28,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | 501（301/501/701） | CLASSIC | M2 MVP | 已對齊（待實機） |
 | 吹氣球 Balloon Pop | ARCADE | M3 | 已實作（待實機） |
 | 排隊擂台 Queue King | PARTY | M3 | 已實作（待實機） |
-| Cricket | CLASSIC | M3.5 | 未開始 |
+| Cricket | CLASSIC | M3.5 | 已實作（待實機） |
 | Random 3 | SKILL | M3.5 | 未開始 |
 | Target Rush | ARCADE | M4 | 未開始 |
 | Hot Potato | PARTY | M4 | 未開始 |
@@ -70,3 +70,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢（待實機）
 - [x] 斷線凍結不丟分：擂台名單另存本機，對決中的局走共用的「繼續上一局」
 - [ ] 待補：玩家頭像色選擇、觀戰螢幕（第二 HDMI，M4 之後）
+
+### Cricket 板球
+
+- [x] 規則與 GDD-3 一致：2–4 人、15–20 與 BULL、Single/Double/Triple 記 1/2/3 次（BULL 25 記 1、50 記 2）、3 次開格、開格後溢出次數得面值分、全員都開的格子封鎖不再得分、七格全開且分數不落後即勝、20 回合上限以開格數再以分數判定
+- [x] Miss / Undo / 換人可用
+- [x] 單元測試覆蓋記號、溢出得分、BULL、封鎖、全開獲勝、全開但落後繼續、回合上限；Playwright 檢查記號表
+- [ ] Pi 3B 720p 畫面流暢（待實機；記號表為純文字表格）
+- [x] 斷線凍結不丟分（共用機制）
+- [ ] 待補：2v2 組隊、第一局教學覆蓋層

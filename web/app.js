@@ -253,8 +253,21 @@ function render() {
   } else {
     hint.textContent = '';
   }
+  renderTable(view);
   renderPicker(view);
   $('#btn-change').textContent = state.phase === 'turnEnd' ? '下一位 ▶' : pendingChange ? '確認換人 ▶' : '換人 ▶';
+}
+
+function renderTable(view) {
+  const table = $('#game-table');
+  const data = view.table ? view.table(state) : null;
+  table.hidden = !data;
+  if (!data) return;
+  const head = '<tr>' + data.columns.map((c, i) =>
+    `<th${i > 0 && i - 1 === state.current ? ' class="cur"' : ''}>${escapeHtml(c)}</th>`).join('') + '</tr>';
+  const body = data.rows.map((r) => `<tr${r.closed ? ' class="closed"' : ''}><th>${escapeHtml(r.label)}</th>`
+    + r.cells.map((c, i) => `<td${i === state.current ? ' class="cur"' : ''}>${escapeHtml(c)}</td>`).join('') + '</tr>').join('');
+  table.innerHTML = head + body;
 }
 
 // ---------- touch picker for the selectTarget phase (e.g. balloon attack)
