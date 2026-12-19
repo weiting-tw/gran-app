@@ -6,8 +6,8 @@ Wants=bluetooth.target
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/home/pi/granboard-arcade/mvp/bridge
-ExecStart=/usr/bin/python3 /home/pi/granboard-arcade/mvp/bridge/bridge.py
+WorkingDirectory=/home/pi/gran-app/bridge
+ExecStart=/usr/bin/python3 /home/pi/gran-app/bridge/bridge.py
 Restart=always
 RestartSec=3
 

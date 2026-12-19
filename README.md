@@ -1,66 +1,99 @@
-# Granboard Funmade Application
+# GranBoard Arcade
 
-This application is published as Open Source Software.
+用 GranBoard 藍牙飛鏢板 + Raspberry Pi 3B + 大螢幕觸控，做出機台式的飛鏢遊戲：
+大字比分、多人輪流、派對與街機玩法。玩法機制致敬機台體驗，名稱、美術與音樂皆自製。
 
-**Please feel free to merge your applications !!**
-**Welcome to App requests, Enhancements, and so on !!!!**
+- 規劃與里程碑：[docs/plan.md](docs/plan.md)
+- 遊戲企劃與統一引擎架構：[docs/game-design.md](docs/game-design.md)
+- 實作對齊檢查表：[docs/alignment-checklist.md](docs/alignment-checklist.md)
+- 開發輔助 skills：[docs/skills.md](docs/skills.md)
 
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+目前可玩：Count Up、301/501/701。
 
-## Application image
+## 架構
 
-![image01](/readme-blob/image01.png)
-![image02](/readme-blob/image02.png)
-![image03](/readme-blob/image03.png)
+```
+GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重連）
+                          │ WebSocket ws://<host>:8765  JSON 事件
+                          ▼
+                       web/ 靜態前端（Chromium kiosk）
+                          ├─ web/engine.js  純函式 reducer（Count Up / 501）
+                          └─ web/app.js     畫面渲染 + 模擬鏢盤 + 音效
+tests/                   Node 單元測試（引擎）、bridge/tests/ pytest
+```
 
-## Getting Started
+- 引擎與 UI 分離：所有狀態轉換由事件驅動（hit / miss / undo / changePlayer），
+  Undo 以事件歷史 replay 重算，可跨回合。
+- 前端無框架、無 build step，720p 基準、大字、觸控大按鈕、
+  動畫只用 CSS transform/opacity，Pi 3B 可跑。
+- 訊號對照表移植自 sobassy/gran-app（MIT）。
 
-### Run locally
+## 遊戲
 
-First, run the development server:
+- **Count Up**：4/8 回合累分（1–6 人），TON/180 慶祝，平手加賽一回合、仍平手比最高單鏢。
+- **301/501/701**：倒扣（1–4 人），bust（扣過頭；Double Out 另含剩 1、未以 Double 結尾）整回合回滾，
+  checkout 路線提示（≤170），15 回合上限防無限局，Straight/Double Out 可選。
+- 共通：Miss / Undo / 換人觸控按鈕，鏢板 RESET 鍵 = 換人，
+  回合結束顯示拔鏢提示，按換人進下一位。
+
+## 一般電腦模擬測試（無鏢板）
 
 ```bash
-yarn install  # install dependencies
-yarn run dev  # run server as http://localhost:3000
+yarn dev                                     # 終端機 1：靜態頁面（= python3 -m http.server 8000 -d web）
+pip install websockets                       # 終端機 2（只需模擬時）
+python3 bridge/bridge.py --simulate          # stdin 輸入 T20 / BULL / RESET 注入
+# 瀏覽器開 http://localhost:8000
 ```
 
-Access [http://localhost:3000](http://localhost:3000)
+不跑橋接也可以玩：頁面內建模擬鏢盤（右上可開關），點區塊直接注入命中。
+橋接未連線時頁首會顯示「橋接未連線（模擬模式可用）」。
 
-### Deploy on Vercel
+單元測試與檢查（CI 在每個 PR 上都會跑同一套）：
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+# repo 根目錄
+yarn install --frozen-lockfile
+yarn lint && yarn typecheck && yarn test
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
-
-## Getting Started to Development
-
-### Connect to Granboard with callback
-
-refs: [DaDartboad](https://github.com/CJPrez/DaDartboard)
-
-1. connect to granboard
-
-```js
-const granboard = await Granboard.ConnectToBoard();
+# 橋接服務
+cd bridge
+pip install -r requirements.txt -r requirements-dev.txt
+ruff check . && pytest
 ```
 
-2. bind callback
+## Pi 3B 部署
 
-```js
-const onSegmentHit = useCallback((segment: Segment) => {
-  console.log(segment);
-});
+```bash
+# 1. 橋接（詳見 bridge/README.md）
+sudo apt install -y python3-pip bluetooth bluez chromium-browser
+cd ~/gran-app/bridge
+pip3 install --break-system-packages -r requirements.txt
+sudo cp granboard-bridge.service /etc/systemd/system/
+sudo systemctl enable --now granboard-bridge
 
-granboard.segmentHitCallback = onSegmentHit;
+# 2. 靜態頁面（任一方式；範例用 python）
+cd ~/gran-app/web && python3 -m http.server 8000 &
+
+# 3. Chromium kiosk
+chromium-browser --kiosk --noerrdialogs --disable-infobars \
+  --disable-session-crashed-bubble --autoplay-policy=no-user-gesture-required \
+  http://localhost:8000
 ```
 
-### Drawing Dartsboard
+開機自啟 kiosk 可放進 `~/.config/autostart/` 或 systemd user service；
+1GB RAM 建議關閉不必要服務、適度開啟 swap，畫面卡頓時降 720p。
 
-## Learn More
+## 已知限制 / 風險
 
-To learn more about Next.js, take a look at the following resources:
+- **GranBoard Lite 訊號編碼未實測（M0）**：對照表來自 gran-app，
+  若 Lite 編碼不同，橋接會 log `unknown signal: <raw>` 並送出 unknown 事件，
+  屆時依 log 重建對照表即可，前端與引擎不用改。
+- BLE 同時只能連一個裝置：官方 App 連著時 Pi 連不上。
+- 脫靶/彈鏢鏢板不回報，需觸控 Miss；誤判用 Undo 修正。
+- 尚未做：戰績保存/排行榜、LED 燈條、排隊模式、吹氣球（M3 之後）。
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 來源與授權
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+本專案 fork 自 [sobassy/gran-app](https://github.com/sobassy/gran-app)（MIT），
+沿用其 GranBoard BLE 訊號對照表（現於 `bridge/segments.py`）；
+原 Next.js + WebBLE 介面已移除，見 git 歷史。授權見 [LICENSE](LICENSE)。

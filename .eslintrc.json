@@ -1,3 +1,10 @@
 {
-  "extends": "next/core-web-vitals"
+  "root": true,
+  "extends": "eslint:recommended",
+  "env": { "browser": true, "node": true, "es2022": true },
+  "parserOptions": { "ecmaVersion": 2022, "sourceType": "module" },
+  "ignorePatterns": ["node_modules/"],
+  "overrides": [
+    { "files": ["*.cjs"], "parserOptions": { "sourceType": "script" } }
+  ]
 }

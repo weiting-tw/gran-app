@@ -19,7 +19,7 @@
 
 ```bash
 sudo apt update && sudo apt install -y python3-pip bluetooth bluez
-cd ~/granboard-arcade/mvp/bridge
+cd ~/gran-app/bridge
 pip3 install --break-system-packages -r requirements.txt
 python3 bridge.py            # 掃描連接鏢板，斷線自動重連
 ```
