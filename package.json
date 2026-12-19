@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint . --ext .js,.mjs,.ts,.tsx --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"mvp/tests/**/*.test.mjs\""
   },
   "dependencies": {
     "next": "^16.2.10",

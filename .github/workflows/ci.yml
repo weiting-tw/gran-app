@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web (lint / typecheck / test / build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: Lint (Next.js app + MVP web)
+        run: yarn lint
+      - name: Typecheck
+        run: yarn typecheck
+      - name: Engine unit tests
+        run: yarn test
+      - name: Next.js build
+        run: yarn build
+
+  bridge:
+    name: BLE bridge (ruff / pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mvp/bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # Raspberry Pi OS Bookworm ships Python 3.11
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: mvp/bridge/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest
+        run: pytest
