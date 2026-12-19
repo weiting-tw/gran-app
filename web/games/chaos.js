@@ -90,6 +90,8 @@ export default registerGame({
 
   ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score),
 
+  board: { score: (p) => p.score },
+
   view: {
     title: () => 'Chaos',
     roundLabel: (s) => `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,

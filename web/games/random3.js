@@ -92,6 +92,8 @@ export default registerGame({
 
   ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score || b.targetHits - a.targetHits),
 
+  board: { score: (p) => p.score },
+
   view: {
     title: () => 'Random 3',
     roundLabel: (s) => `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,

@@ -68,6 +68,13 @@
  */
 
 /**
+ * @typedef {object} BoardDef
+ * @property {(p: Player, s: GameState) => number} score   higher is better
+ * @property {(s: GameState) => string} [key]               separate boards per variant (e.g. Count Up 4 vs 8 rounds)
+ * @property {(s: GameState) => string} [title]
+ */
+
+/**
  * @typedef {object} GameTable
  * @property {string[]} columns          header per column (first column is the row label)
  * @property {{ label: string, cells: string[], closed?: boolean }[]} rows
@@ -96,6 +103,7 @@
  * @property {(s: GameState, ev: GameEvent, ctx: TurnContext) => void} [onEvent]  selectTarget / choice
  * @property {(s: GameState, ms: number, ctx: TurnContext) => void} [onTick]   countdown games only
  * @property {(s: GameState) => Player[]} ranking
+ * @property {BoardDef} [board]   leaderboard: games without one only count wins
  * @property {GameView} view
  */
 

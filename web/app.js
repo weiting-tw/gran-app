@@ -1,5 +1,6 @@
 import { createGame, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
 import { saveGame, loadGame, clearGame } from './session.js';
+import { matchRecord, loadHistory, saveHistory, upsert, mergeHistory, leaderboards } from './stats.js';
 import {
   createQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
   MIN_PLAYERS, REST_STREAK,
@@ -8,7 +9,7 @@ import {
 const store = window.localStorage;
 
 const $ = (s) => document.querySelector(s);
-const screens = ['menu', 'setup', 'queue', 'game', 'result'];
+const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board'];
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
 }
@@ -324,6 +325,7 @@ function renderResult() {
   if (!state || state.phase !== 'gameEnd') return;
   const view = getGame(state.config.game).view;
   const queueResult = recordQueueResult();
+  recordMatch();
   $('#result-title').textContent = `🏆 ${view.title(state)} 結算`;
   $('#result-note').textContent = view.resultNote ? view.resultNote(state) : '';
   const list = $('#result-list');
@@ -340,6 +342,71 @@ function renderResult() {
   renderQueueNext(queueResult);
   show('result');
 }
+
+// ---------- match history & leaderboards (local + SQLite on the bridge)
+let matchHistory = loadHistory(store);
+let recordedGame = null; // the finished state already recorded (render can run twice)
+let bridgeWs = null;
+
+/** the bridge stores what the match was, not our local sync flag */
+function toWire(rec) {
+  const copy = { ...rec };
+  delete copy.synced;
+  return copy;
+}
+
+function sendToBridge(msg) {
+  if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) bridgeWs.send(JSON.stringify(msg));
+}
+
+function recordMatch() {
+  if (!state || recordedGame === state) return;
+  recordedGame = state;
+  const rec = { ...matchRecord(state, Date.now()), synced: false };
+  matchHistory = upsert(matchHistory, rec);
+  saveHistory(store, matchHistory);
+  sendToBridge({ type: 'saveMatch', match: toWire(rec) });
+}
+
+function syncHistory() {
+  for (const rec of matchHistory.filter((r) => !r.synced)) sendToBridge({ type: 'saveMatch', match: toWire(rec) });
+  sendToBridge({ type: 'history' });
+}
+
+function onBridgeStats(ev) {
+  if (ev.type === 'matchSaved') {
+    matchHistory = matchHistory.map((r) => (r.id === ev.id ? { ...r, synced: true } : r));
+    saveHistory(store, matchHistory);
+  } else if (ev.type === 'history' && Array.isArray(ev.records)) {
+    matchHistory = mergeHistory(matchHistory, ev.records);
+    saveHistory(store, matchHistory);
+    if ($('#screen-board').classList.contains('active')) renderBoard();
+  }
+}
+
+function renderBoard() {
+  const { wins, top } = leaderboards(matchHistory);
+  const box = $('#board-content');
+  box.innerHTML = '';
+  const section = (title, rows) => {
+    const div = document.createElement('div');
+    div.className = 'board-section';
+    div.innerHTML = `<h3 class="category-title">${escapeHtml(title)}</h3>` + (rows.length
+      ? rows.map((r, i) => `<div class="result-row${i === 0 ? ' first' : ''}"><span class="rank">${i + 1}</span>`
+        + `<span class="rname">${escapeHtml(r.name)}</span><span class="rscore">${escapeHtml(r.value)}</span></div>`).join('')
+      : '<p class="subtitle">還沒有紀錄</p>');
+    box.appendChild(div);
+  };
+  section('勝場王（多人局）', wins.map((w) => ({ name: w.name, value: `${w.wins} 勝 / ${w.games} 場` })));
+  for (const t of top) {
+    section(t.title, t.rows.map((r) => ({ name: r.name, value: String(r.score) })));
+  }
+  $('#board-sync').textContent = matchHistory.length
+    ? `共 ${matchHistory.length} 場${matchHistory.some((r) => !r.synced) ? '，部分還沒存到鏢板主機' : ''}`
+    : '';
+}
+$('#open-board').addEventListener('click', () => { renderBoard(); show('board'); sendToBridge({ type: 'history' }); });
+$('#board-back').addEventListener('click', () => show('menu'));
 
 // ---------- Queue King session (web/queue.js holds the rules)
 const QUEUE_KEY = 'granboard.queue.v1';
@@ -587,9 +654,12 @@ $('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; 
 function connectBridge() {
   const host = location.hostname || 'localhost';
   const ws = new WebSocket(`ws://${host}:8765`);
+  bridgeWs = ws;
+  ws.onopen = syncHistory;
   ws.onmessage = (msg) => {
     let ev;
     try { ev = JSON.parse(msg.data); } catch (_) { return; }
+    onBridgeStats(ev);
     if (ev.type === 'board') {
       const el = $('#board-status');
       el.textContent = ev.connected ? '鏢板已連線' : '鏢板未連線';
