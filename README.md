@@ -16,17 +16,30 @@
 GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重連）
                           │ WebSocket ws://<host>:8765  JSON 事件
                           ▼
-                       web/ 靜態前端（Chromium kiosk）
-                          ├─ web/engine.js  純函式 reducer（Count Up / 501）
-                          └─ web/app.js     畫面渲染 + 模擬鏢盤 + 音效
-tests/                   Node 單元測試（引擎）、bridge/tests/ pytest
+                       web/ 靜態前端（Chromium kiosk，無 build step）
+                          ├─ web/engine/core.js   回合管理（3 鏢、換人、回合、淘汰跳過、Undo replay、結束）
+                          ├─ web/engine/*.js      鏢區、checkout 提示、JSDoc 型別
+                          ├─ web/games/*.js       每款遊戲一個 GameDefinition（規則 + 畫面字串）
+                          ├─ web/engine.js        入口：匯出核心並註冊所有遊戲
+                          └─ web/app.js           畫面渲染 + 模擬鏢盤 + 音效
+tests/                   引擎單元測試（node --test）
+e2e/                     畫面煙霧測試（Playwright，模擬鏢盤）
+bridge/tests/            橋接測試（pytest）
 ```
 
-- 引擎與 UI 分離：所有狀態轉換由事件驅動（hit / miss / undo / changePlayer），
+- 引擎與 UI 分離：所有狀態轉換由事件驅動（hit / miss / undo / changePlayer / selectTarget / choice），
   Undo 以事件歷史 replay 重算，可跨回合。
 - 前端無框架、無 build step，720p 基準、大字、觸控大按鈕、
-  動畫只用 CSS transform/opacity，Pi 3B 可跑。
+  動畫只用 CSS transform/opacity，Pi 3B 可跑。型別用 JSDoc，CI 以 `tsc --checkJs` strict 檢查。
 - 訊號對照表移植自 sobassy/gran-app（MIT）。
+
+### 新增一款遊戲
+
+1. 在 `web/games/` 新增檔案，`registerGame({...})` 實作 `GameDefinition`（見 `web/engine/types.js`）：
+   `init`、`onDart`，需要時加 `onTurnStart` / `onTurnEnd` / `onRoundEnd` / `onEvent`，以及 `ranking`、`view`。
+   回合推進、換人、Undo、淘汰跳過都由核心處理，遊戲不用重寫。
+2. 在 `web/engine.js` import 該檔。
+3. 在 `tests/` 用事件序列寫單元測試（`tests/helpers.mjs` 有 `hit` / `turn` / `play`）。
 
 ## 遊戲
 
@@ -54,6 +67,7 @@ python3 bridge/bridge.py --simulate          # stdin 輸入 T20 / BULL / RESET �
 # repo 根目錄
 yarn install --frozen-lockfile
 yarn lint && yarn typecheck && yarn test
+npx playwright install chromium && yarn e2e   # 畫面煙霧測試
 
 # 橋接服務
 cd bridge

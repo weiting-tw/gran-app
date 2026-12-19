@@ -1,4 +1,4 @@
-import { createGame, applyEvent, makeSegment, checkoutHint, ranking } from './engine.js';
+import { createGame, applyEvent, makeSegment, ranking, getGame } from './engine.js';
 
 const $ = (s) => document.querySelector(s);
 const screens = ['menu', 'setup', 'game', 'result'];
@@ -45,7 +45,7 @@ function renderNameInputs() {
   }
 }
 
-function maxPlayers() { return selectedGame === 'countup' ? 6 : 4; } // GDD: Count Up 1-6, 501 1-4
+function maxPlayers() { return getGame(selectedGame).players.max; }
 
 function syncSetup() {
   const is501 = selectedGame === '501';
@@ -137,25 +137,19 @@ function announce(text) {
 // ---------- rendering
 function render() {
   if (!state) return;
-  const is501 = state.config.game === '501';
-  $('#round-label').textContent = is501
-    ? `${state.config.options.startScore} · ROUND ${state.round} / ${state.config.options.maxRounds}`
-    : state.tiebreak
-      ? '⚔ 決勝回合 TIEBREAK'
-      : `ROUND ${Math.min(state.round, state.config.options.rounds)} / ${state.config.options.rounds}`;
+  const view = getGame(state.config.game).view;
+  $('#round-label').textContent = view.roundLabel(state);
 
   const box = $('#players');
   box.innerHTML = '';
   state.players.forEach((p, i) => {
+    const isCurrent = i === state.current && state.phase !== 'gameEnd';
     const div = document.createElement('div');
-    div.className = 'player' + (i === state.current && state.phase !== 'gameEnd' ? ' current' : '');
+    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated ? ' out' : '');
     div.style.setProperty('--pc', p.color);
-    const sub = is501
-      ? (i === state.current && state.phase === 'aiming' ? '投鏢中' : '')
-      : `最高單鏢 ${p.bestDart}${p.tonCount ? ' · TON×' + p.tonCount : ''}`;
     div.innerHTML = `<div class="pname">${escapeHtml(p.name)}</div>
-      <div class="pscore">${is501 ? p.remaining : p.score}</div>
-      <div class="psub">${sub}</div>`;
+      <div class="pscore">${escapeHtml(String(view.score(p, state)))}</div>
+      <div class="psub">${escapeHtml(view.sub(p, state, isCurrent))}</div>`;
     box.appendChild(div);
   });
 
@@ -175,10 +169,8 @@ function render() {
     hint.textContent = lt
       ? `${state.players.find((p) => p.id === lt.playerId).name} 本回合 ${lt.bust ? 'BUST 作廢' : lt.total + ' 分'} — 拔鏢後按換人（或鏢板 RESET 鍵）`
       : '';
-  } else if (is501 && state.phase === 'aiming') {
-    const p = state.players[state.current];
-    const route = checkoutHint(p.remaining, 3 - state.darts.length, state.config.options.doubleOut);
-    hint.textContent = route ? 'Checkout 路線：' + route.join(' → ') : '';
+  } else if (state.phase === 'aiming' && view.hint) {
+    hint.textContent = view.hint(state);
   } else {
     hint.textContent = '';
   }
@@ -188,23 +180,18 @@ function render() {
 function renderResult() {
   // the 900ms delay can outlive the game (quit / undo before it fires)
   if (!state || state.phase !== 'gameEnd') return;
-  const is501 = state.config.game === '501';
-  $('#result-title').textContent = is501
-    ? `🏆 ${state.config.options.startScore} 結算`
-    : '🏆 Count Up 結算';
-  $('#result-note').textContent = !is501 && state.decidedBy === 'bestDart'
-    ? '平手加賽後以最高單鏢決勝'
-    : !is501 && state.decidedBy === 'joint'
-      ? '加賽與最高單鏢皆平手，並列冠軍'
-      : '';
+  const view = getGame(state.config.game).view;
+  $('#result-title').textContent = `🏆 ${view.title(state)} 結算`;
+  $('#result-note').textContent = view.resultNote ? view.resultNote(state) : '';
   const list = $('#result-list');
   list.innerHTML = '';
   ranking(state).forEach((p, i) => {
+    const won = state.winnerIds.includes(p.id);
     const row = document.createElement('div');
-    row.className = 'result-row' + (state.winnerIds.includes(p.id) ? ' first' : '');
+    row.className = 'result-row' + (won ? ' first' : '');
     row.innerHTML = `<span class="rank">${i + 1}</span>
-      <span class="rname" style="color:${p.color}">${escapeHtml(p.name)}${state.winnerIds.includes(p.id) ? ' 👑' : ''}</span>
-      <span class="rscore">${is501 ? '剩 ' + p.remaining : p.score + '（最高單鏢 ' + p.bestDart + '）'}</span>`;
+      <span class="rname" style="color:${p.color}">${escapeHtml(p.name)}${won ? ' 👑' : ''}</span>
+      <span class="rscore">${escapeHtml(view.resultScore(p, state))}</span>`;
     list.appendChild(row);
   });
   show('result');
