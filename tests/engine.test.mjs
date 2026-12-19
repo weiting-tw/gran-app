@@ -1,14 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, applyEvent, makeSegment, checkoutHint, ranking } from '../web/engine.js';
-
-const hit = (section, segType = 'single') => ({ kind: 'hit', segment: makeSegment(section, segType) });
-const play = (state, events) => events.reduce((s, e) => applyEvent(s, e).state, state);
-const turn = (darts) => [...darts, { kind: 'changePlayer' }];
+import { createGame, applyEvent, checkoutHint, ranking } from '../web/engine.js';
+import { hit, play, turn, MISS_EV, CHANGE, UNDO } from './helpers.mjs';
 
 test('count-up: scoring, turn rotation, round counting', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 2 } });
-  s = play(s, turn([hit(20, 'triple'), hit(20), { kind: 'miss' }])); // A: 80
+  s = play(s, turn([hit(20, 'triple'), hit(20), MISS_EV])); // A: 80
   assert.equal(s.players[0].score, 80);
   assert.equal(s.current, 1);
   assert.equal(s.round, 1);
@@ -21,7 +18,7 @@ test('count-up: scoring, turn rotation, round counting', () => {
 test('count-up: finishes after configured rounds, winner + ranking', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
   s = play(s, turn([hit(20), hit(20), hit(20)]));
-  s = play(s, [hit(1), hit(1), hit(1), { kind: 'changePlayer' }]);
+  s = play(s, [hit(1), hit(1), hit(1), CHANGE]);
   assert.equal(s.phase, 'gameEnd');
   assert.deepEqual(s.winnerIds, ['p1']);
   assert.equal(ranking(s)[0].name, 'A');
@@ -30,14 +27,14 @@ test('count-up: finishes after configured rounds, winner + ranking', () => {
 test('count-up: tie goes to one extra round, then best dart decides', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
   // A: 30 (best dart 20), B: 30 (best dart 10) -> tied
-  s = play(s, turn([hit(20), hit(10), { kind: 'miss' }]));
+  s = play(s, turn([hit(20), hit(10), MISS_EV]));
   s = play(s, turn([hit(10), hit(10), hit(10)]));
   assert.equal(s.phase, 'aiming');
-  assert.equal(s.tiebreak, true);
+  assert.equal(s.g.tiebreak, true);
   assert.equal(s.round, 2);
   // extra round: both score 15, still tied on total -> A wins on best dart 20 vs 15
-  s = play(s, turn([hit(15), { kind: 'miss' }, { kind: 'miss' }]));
-  s = play(s, turn([hit(15), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(15), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(15), MISS_EV, MISS_EV]));
   assert.equal(s.phase, 'gameEnd');
   assert.deepEqual(s.winnerIds, ['p1']);
   assert.equal(s.decidedBy, 'bestDart');
@@ -45,11 +42,11 @@ test('count-up: tie goes to one extra round, then best dart decides', () => {
 
 test('count-up: extra round can decide on score', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
-  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
-  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
-  assert.equal(s.tiebreak, true);
-  s = play(s, turn([hit(5), { kind: 'miss' }, { kind: 'miss' }]));
-  s = play(s, turn([hit(20), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(10), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(10), MISS_EV, MISS_EV]));
+  assert.equal(s.g.tiebreak, true);
+  s = play(s, turn([hit(5), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(20), MISS_EV, MISS_EV]));
   assert.equal(s.phase, 'gameEnd');
   assert.deepEqual(s.winnerIds, ['p2']);
   assert.equal(s.decidedBy, 'score');
@@ -57,10 +54,10 @@ test('count-up: extra round can decide on score', () => {
 
 test('count-up: still tied after best dart -> joint winners, game ends', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 1 } });
-  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
-  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
-  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
-  s = play(s, turn([hit(10), { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([hit(10), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(10), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(10), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(10), MISS_EV, MISS_EV]));
   assert.equal(s.phase, 'gameEnd');
   assert.deepEqual(s.winnerIds, ['p1', 'p2']);
   assert.equal(s.decidedBy, 'joint');
@@ -70,7 +67,7 @@ test('count-up: 6 players rotate through a round', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B', 'C', 'D', 'E', 'F'], options: { rounds: 1 } });
   for (let i = 0; i < 6; i++) {
     assert.equal(s.current, i);
-    s = play(s, turn([hit(i + 1), { kind: 'miss' }, { kind: 'miss' }]));
+    s = play(s, turn([hit(i + 1), MISS_EV, MISS_EV]));
   }
   assert.equal(s.phase, 'gameEnd');
   assert.deepEqual(s.winnerIds, ['p6']);
@@ -80,8 +77,8 @@ test('count-up: 6 players rotate through a round', () => {
 test('count-up: 4-round short game ends after round 4', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'], options: { rounds: 4 } });
   for (let r = 0; r < 4; r++) {
-    s = play(s, turn([hit(20), { kind: 'miss' }, { kind: 'miss' }]));
-    s = play(s, turn([hit(1), { kind: 'miss' }, { kind: 'miss' }]));
+    s = play(s, turn([hit(20), MISS_EV, MISS_EV]));
+    s = play(s, turn([hit(1), MISS_EV, MISS_EV]));
     if (r < 3) assert.equal(s.phase, 'aiming');
   }
   assert.equal(s.phase, 'gameEnd');
@@ -103,7 +100,7 @@ test('301 / 701: start score and checkout', () => {
   // burn down: A scores 180 x3 rounds = 540, then 161 = T20 T17 DBULL checkout
   for (let r = 0; r < 3; r++) {
     s701 = play(s701, turn([hit(20, 'triple'), hit(20, 'triple'), hit(20, 'triple')]));
-    s701 = play(s701, turn([{ kind: 'miss' }, { kind: 'miss' }, { kind: 'miss' }]));
+    s701 = play(s701, turn([MISS_EV, MISS_EV, MISS_EV]));
   }
   assert.equal(s701.players[0].remaining, 161);
   s701 = play(s701, [hit(20, 'triple'), hit(17, 'triple'), hit(25, 'double')]);
@@ -126,7 +123,7 @@ test('501: deduct, bust below zero reverts whole turn', () => {
   assert.equal(s.phase, 'turnEnd');
   assert.equal(s.bust, true);
   assert.equal(s.players[0].remaining, 100);
-  s = play(s, [{ kind: 'changePlayer' }]);
+  s = play(s, [CHANGE]);
   assert.equal(s.current, 1);
 });
 
@@ -174,11 +171,11 @@ test('501: double-out requires double finish', () => {
 
 test('changePlayer mid-turn fills misses and ends turn', () => {
   let s = createGame({ game: 'countup', players: ['A', 'B'] });
-  s = play(s, [hit(5), { kind: 'changePlayer' }]);
+  s = play(s, [hit(5), CHANGE]);
   assert.equal(s.phase, 'turnEnd');
   assert.equal(s.darts.length, 3);
   assert.equal(s.players[0].score, 5);
-  s = play(s, [{ kind: 'changePlayer' }]);
+  s = play(s, [CHANGE]);
   assert.equal(s.current, 1);
   assert.equal(s.phase, 'aiming');
 });
@@ -188,10 +185,10 @@ test('undo replays history, including across turn boundary', () => {
   s = play(s, turn([hit(20, 'triple'), hit(20, 'triple'), hit(20, 'triple')])); // A 321, B to throw
   assert.equal(s.players[0].remaining, 321);
   assert.equal(s.current, 1);
-  s = play(s, [{ kind: 'undo' }]); // undo changePlayer -> back to A turnEnd
+  s = play(s, [UNDO]); // undo changePlayer -> back to A turnEnd
   assert.equal(s.current, 0);
   assert.equal(s.phase, 'turnEnd');
-  s = play(s, [{ kind: 'undo' }]); // undo 3rd dart
+  s = play(s, [UNDO]); // undo 3rd dart
   assert.equal(s.phase, 'aiming');
   assert.equal(s.darts.length, 2);
   assert.equal(s.players[0].remaining, 381);
@@ -199,7 +196,7 @@ test('undo replays history, including across turn boundary', () => {
 
 test('undo on empty history is a no-op', () => {
   const s = createGame({ game: 'countup', players: ['A'] });
-  assert.equal(applyEvent(s, { kind: 'undo' }).state, s);
+  assert.equal(applyEvent(s, UNDO).state, s);
 });
 
 test('checkout hints', () => {
@@ -214,7 +211,7 @@ test('checkout hints', () => {
 test('501: round limit ends game, lowest remaining wins', () => {
   let s = createGame({ game: '501', players: ['A', 'B'], options: { startScore: 501, maxRounds: 1 } });
   s = play(s, turn([hit(20), hit(20), hit(20)]));
-  s = play(s, turn([{ kind: 'miss' }, { kind: 'miss' }, { kind: 'miss' }]));
+  s = play(s, turn([MISS_EV, MISS_EV, MISS_EV]));
   assert.equal(s.phase, 'gameEnd');
   assert.deepEqual(s.winnerIds, ['p1']);
 });

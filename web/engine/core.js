@@ -1,0 +1,247 @@
+// Engine core: turn manager shared by every game (docs/game-design.md 第四階段).
+// Games implement a GameDefinition (onDart + optional hooks); the core owns
+// darts-per-turn, turn end / change player, rounds, elimination skip, undo
+// (event-history replay) and game end. No DOM, no BLE.
+
+import { MISS } from './segments.js';
+
+/** @typedef {import('./types.js').GameState} GameState */
+/** @typedef {import('./types.js').GameEvent} GameEvent */
+/** @typedef {import('./types.js').GameConfig} GameConfig */
+/** @typedef {import('./types.js').GameDefinition} GameDefinition */
+/** @typedef {import('./types.js').Effect} Effect */
+/** @typedef {import('./types.js').Segment} Segment */
+/** @typedef {import('./types.js').Player} Player */
+/** @typedef {import('./types.js').TurnContext} TurnContext */
+
+export const DARTS_PER_TURN = 3;
+export const PLAYER_COLORS = ['#ff5252', '#40c4ff', '#ffd740', '#69f0ae', '#e040fb', '#ff9100'];
+
+/** @type {Map<string, GameDefinition>} */
+const registry = new Map();
+
+/** @param {GameDefinition} def */
+export function registerGame(def) {
+  registry.set(def.id, def);
+  return def;
+}
+
+/** @param {string} id */
+export function getGame(id) {
+  const def = registry.get(id);
+  if (!def) throw new Error('unknown game: ' + id);
+  return def;
+}
+
+export function listGames() {
+  return [...registry.values()];
+}
+
+/**
+ * @param {{ game: string, players: string[], options?: Record<string, any> }} config
+ * @returns {GameState}
+ */
+export function createGame(config) {
+  const def = getGame(config.game);
+  /** @type {Player[]} */
+  const players = config.players.map((name, i) => ({
+    id: 'p' + (i + 1),
+    name: name || 'P' + (i + 1),
+    color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+    score: 0,
+    bestDart: 0,
+    eliminated: false,
+  }));
+  /** @type {GameState} */
+  const state = {
+    config: {
+      game: config.game,
+      players: config.players.slice(),
+      options: { ...def.defaults, ...(config.options || {}) },
+    },
+    players,
+    current: 0,
+    round: 1,
+    darts: [],
+    phase: 'aiming',
+    bust: false,
+    winnerIds: [],
+    decidedBy: null,
+    lastTurn: null,
+    g: {},
+    history: [],
+  };
+  def.init(state);
+  const effects = /** @type {Effect[]} */ ([]);
+  def.onTurnStart?.(state, makeContext(state, def, effects));
+  return state;
+}
+
+/** @param {GameState} s @returns {GameState} */
+const clone = (s) => JSON.parse(JSON.stringify(s));
+
+/**
+ * @param {GameState} state
+ * @param {GameDefinition} def
+ * @param {Effect[]} effects
+ * @returns {TurnContext}
+ */
+function makeContext(state, def, effects) {
+  return {
+    emit: (fx) => effects.push(fx),
+    endTurn: (opts) => {
+      if (opts?.bust) state.bust = true;
+      endTurn(state, def, effects);
+    },
+    finish: (winnerIds, decidedBy = null) => {
+      state.phase = 'gameEnd';
+      state.winnerIds = winnerIds;
+      state.decidedBy = decidedBy;
+    },
+    eliminate: (playerId) => {
+      const p = state.players.find((x) => x.id === playerId);
+      if (p) p.eliminated = true;
+    },
+  };
+}
+
+/** @param {GameState} state */
+function summarizeTurn(state) {
+  const player = state.players[state.current];
+  return {
+    playerId: player.id,
+    darts: state.darts.slice(),
+    total: state.darts.reduce((a, d) => a + d.value, 0),
+    bust: state.bust,
+  };
+}
+
+/** @param {GameState} state @param {GameDefinition} def @param {Effect[]} effects */
+function endTurn(state, def, effects) {
+  if (state.phase !== 'aiming') return;
+  state.lastTurn = summarizeTurn(state);
+  state.phase = 'turnEnd';
+  def.onTurnEnd?.(state, makeContext(state, def, effects));
+  if (state.phase === 'turnEnd') effects.push({ kind: 'sound', id: state.bust ? 'bust' : 'turnEnd' });
+}
+
+/** @param {GameState} state */
+export function activePlayers(state) {
+  return state.players.filter((p) => !p.eliminated);
+}
+
+/** @param {GameState} state @param {GameDefinition} def @param {Effect[]} effects */
+function advance(state, def, effects) {
+  const ctx = makeContext(state, def, effects);
+  state.darts = [];
+  state.bust = false;
+  // next active player; wrapping past the end completes a round
+  const n = state.players.length;
+  let i = state.current;
+  let wrapped = false;
+  for (let step = 0; step < n; step++) {
+    i++;
+    if (i >= n) { i = 0; wrapped = true; }
+    if (!state.players[i].eliminated) break;
+  }
+  if (wrapped) {
+    def.onRoundEnd?.(state, ctx);
+    if (state.phase === 'gameEnd') return finishEffects(effects);
+    state.round++;
+  }
+  if (activePlayers(state).length === 0) {
+    ctx.finish([]);
+    return finishEffects(effects);
+  }
+  // onRoundEnd may have eliminated the player we picked
+  if (state.players[i].eliminated) i = state.players.findIndex((p) => !p.eliminated);
+  state.current = i;
+  state.phase = 'aiming';
+  def.onTurnStart?.(state, ctx);
+}
+
+/** @param {Effect[]} effects */
+function finishEffects(effects) {
+  effects.push({ kind: 'sound', id: 'win' });
+}
+
+/**
+ * @param {GameState} state @param {GameDefinition} def @param {Segment} segment @param {Effect[]} effects
+ */
+function applyDart(state, def, segment, effects) {
+  const player = state.players[state.current];
+  state.darts.push(segment);
+  player.bestDart = Math.max(player.bestDart, segment.value);
+  effects.push({ kind: 'sound', id: segment.value === 0 ? 'miss' : 'hit' });
+  def.onDart(state, segment, makeContext(state, def, effects));
+  if (state.phase === 'gameEnd') {
+    state.lastTurn = summarizeTurn(state);
+    return finishEffects(effects);
+  }
+  if (state.phase === 'aiming' && state.darts.length >= DARTS_PER_TURN) endTurn(state, def, effects);
+}
+
+/**
+ * Pure reducer: returns a new state plus effects for the screen to play.
+ * @param {GameState} prev
+ * @param {GameEvent} event
+ * @returns {{ state: GameState, effects: Effect[] }}
+ */
+export function applyEvent(prev, event) {
+  if (event.kind === 'undo') {
+    if (prev.history.length === 0) return { state: prev, effects: [] };
+    return { state: replay(prev.config, prev.history.slice(0, -1)), effects: [{ kind: 'sound', id: 'undo' }] };
+  }
+  if (prev.phase === 'gameEnd') return { state: prev, effects: [] };
+
+  const def = getGame(prev.config.game);
+  const state = clone(prev);
+  /** @type {Effect[]} */
+  const effects = [];
+  const ctx = makeContext(state, def, effects);
+
+  if (event.kind === 'hit' || event.kind === 'miss') {
+    if (state.phase !== 'aiming') return { state: prev, effects: [] };
+    applyDart(state, def, event.kind === 'miss' ? { ...MISS } : event.segment, effects);
+  } else if (event.kind === 'changePlayer') {
+    if (state.phase === 'aiming') {
+      // early change: unthrown darts count as misses (docs: 防誤觸換人鍵)
+      while (state.phase === 'aiming' && state.darts.length < DARTS_PER_TURN) {
+        applyDart(state, def, { ...MISS }, effects);
+      }
+    } else if (state.phase === 'turnEnd') {
+      advance(state, def, effects);
+    } else {
+      return { state: prev, effects: [] };
+    }
+  } else if (event.kind === 'selectTarget' || event.kind === 'choice') {
+    if (!def.onEvent || (state.phase !== 'selectTarget' && state.phase !== 'choice')) {
+      return { state: prev, effects: [] };
+    }
+    def.onEvent(state, event, ctx);
+    const after = /** @type {import('./types.js').Phase} */ (state.phase); // onEvent may change it
+    if (after === 'gameEnd') finishEffects(effects);
+    else if (after === 'aiming' && state.darts.length >= DARTS_PER_TURN) endTurn(state, def, effects);
+  } else {
+    return { state: prev, effects: [] };
+  }
+
+  state.history = [...prev.history, event];
+  return { state, effects };
+}
+
+/**
+ * Rebuild a game from its config and event history (undo, resume after reload).
+ * @param {GameConfig} config
+ * @param {GameEvent[]} history
+ */
+export function replay(config, history) {
+  let state = createGame(config);
+  for (const e of history) state = applyEvent(state, e).state;
+  return state;
+}
+
+/** @param {GameState} state */
+export function ranking(state) {
+  return getGame(state.config.game).ranking(state);
+}

@@ -1,0 +1,81 @@
+// Shared JSDoc types for the engine. No runtime code.
+
+/**
+ * @typedef {'single' | 'double' | 'triple' | 'miss'} SegType
+ * @typedef {{ section: number, segType: SegType, value: number, shortName: string }} Segment
+ *
+ * @typedef {{ id: string, name: string, color: string, score: number,
+ *   bestDart: number, eliminated: boolean, [extra: string]: any }} Player
+ *
+ * @typedef {{ kind: 'sound', id: string }
+ *   | { kind: 'announce', text: string }
+ *   | { kind: 'animation', id: string, playerId?: string }} Effect
+ *
+ * @typedef {{ kind: 'hit', segment: Segment }
+ *   | { kind: 'miss' }
+ *   | { kind: 'undo' }
+ *   | { kind: 'changePlayer' }
+ *   | { kind: 'selectTarget', playerId: string }
+ *   | { kind: 'choice', choice: string }} GameEvent
+ *
+ * @typedef {'aiming' | 'turnEnd' | 'selectTarget' | 'choice' | 'gameEnd'} Phase
+ *
+ * @typedef {{ playerId: string, darts: Segment[], total: number, bust: boolean }} TurnSummary
+ *
+ * @typedef {{ game: string, players: string[], options: Record<string, any> }} GameConfig
+ *
+ * @typedef {object} GameState
+ * @property {GameConfig} config  options already merged with the game's defaults
+ * @property {Player[]} players
+ * @property {number} current      index into players
+ * @property {number} round        1-based; a round = every active player threw once
+ * @property {Segment[]} darts     current turn (MISS included)
+ * @property {Phase} phase
+ * @property {boolean} bust        current turn voided (x01 bust etc.)
+ * @property {string[]} winnerIds
+ * @property {string | null} decidedBy  game-specific note on how the winner was decided
+ * @property {TurnSummary | null} lastTurn
+ * @property {Record<string, any>} g    game-specific state, owned by the GameDefinition
+ * @property {GameEvent[]} history      applied events, replayed for undo
+ */
+
+/**
+ * Hooks receive a mutable draft of the state (already cloned by the core)
+ * and a context to emit effects / end the turn / finish the game.
+ *
+ * @typedef {object} TurnContext
+ * @property {(fx: Effect) => void} emit
+ * @property {(opts?: { bust?: boolean }) => void} endTurn  end the turn now (before the 3rd dart)
+ * @property {(winnerIds: string[], decidedBy?: string | null) => void} finish
+ * @property {(playerId: string) => void} eliminate
+ */
+
+/**
+ * @typedef {object} GameView   pure string helpers for the generic game screen
+ * @property {(s: GameState) => string} title
+ * @property {(s: GameState) => string} roundLabel
+ * @property {(p: Player, s: GameState) => string | number} score   big number on the player card
+ * @property {(p: Player, s: GameState, isCurrent: boolean) => string} sub
+ * @property {(s: GameState) => string} [hint]                        aiming-phase hint line
+ * @property {(p: Player, s: GameState) => string} resultScore
+ * @property {(s: GameState) => string} [resultNote]
+ */
+
+/**
+ * @typedef {object} GameDefinition
+ * @property {string} id
+ * @property {{ zh: string, en: string }} name
+ * @property {'classic' | 'battle' | 'arcade' | 'party' | 'skill' | 'custom'} category
+ * @property {{ min: number, max: number }} players
+ * @property {Record<string, any>} defaults                     option defaults
+ * @property {(s: GameState) => void} init                      set up s.g and per-player fields
+ * @property {(s: GameState, dart: Segment, ctx: TurnContext) => void} onDart
+ * @property {(s: GameState, ctx: TurnContext) => void} [onTurnStart]
+ * @property {(s: GameState, ctx: TurnContext) => void} [onTurnEnd]
+ * @property {(s: GameState, ctx: TurnContext) => void} [onRoundEnd]  after every active player threw; may finish
+ * @property {(s: GameState, ev: GameEvent, ctx: TurnContext) => void} [onEvent]  selectTarget / choice
+ * @property {(s: GameState) => Player[]} ranking
+ * @property {GameView} view
+ */
+
+export {};

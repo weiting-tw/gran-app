@@ -8,8 +8,8 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
-    "strict": false,
+    "strict": true,
     "skipLibCheck": true
   },
-  "include": ["web/engine.js", "tests/**/*.mjs"]
+  "include": ["web/engine.js", "web/engine/**/*.js", "web/games/**/*.js", "tests/**/*.mjs"]
 }

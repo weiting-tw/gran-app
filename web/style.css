@@ -118,3 +118,4 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 .result-row .rank { font-weight: 900; width: 60px; }
 .result-row .rname { flex: 1; font-weight: 800; }
 .result-row .rscore { font-weight: 900; font-size: 40px; }
+.player.out { opacity: .35; }

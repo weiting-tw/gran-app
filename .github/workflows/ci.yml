@@ -32,6 +32,26 @@ jobs:
       - name: Engine unit tests
         run: yarn test
 
+  e2e:
+    name: UI smoke (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: npx playwright install --with-deps chromium
+      - run: yarn e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: test-results/
+          retention-days: 7
+
   bridge:
     name: BLE bridge (ruff / pytest)
     runs-on: ubuntu-latest
