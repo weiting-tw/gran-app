@@ -7,7 +7,7 @@ import { multiplier } from '../engine/segments.js';
 /** @typedef {import('../engine/types.js').Segment} Segment */
 /** @typedef {{ kind: 'number' | 'double' | 'triple' | 'bull', n: number }} Target */
 
-const COMBO_STEP = 5;      // each extra target hit in a row: +5 x (streak - 1)
+const COMBO_STEP = 5;      // GDD: 連擊數 ×5 — every target hit adds 5 x the current streak
 const PERFECT_TURN = 30;   // 完美快閃
 
 /**
@@ -68,7 +68,7 @@ export default registerGame({
       me.score += target.kind === 'bull' ? dart.value : 10 * multiplier(dart);
       me.combo++;
       me.bestCombo = Math.max(me.bestCombo, me.combo);
-      if (me.combo >= 2) me.score += COMBO_STEP * (me.combo - 1);
+      me.score += COMBO_STEP * me.combo;
       if (me.combo >= 3) ctx.emit({ kind: 'announce', text: `🔥 ${me.combo} 連擊` });
       s.g.results.push('hit');
     } else {

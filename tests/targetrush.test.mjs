@@ -27,12 +27,12 @@ test('three targets per turn, harder kinds appear in later rounds', () => {
   assert.ok(kinds.late.has('double') && kinds.late.has('bull'));
 });
 
-test('on-target scores by multiplier, combo adds 5 per extra hit in a row, perfect turn +30', () => {
+test('on-target scores by multiplier, combo bonus is streak x 5 (GDD), perfect turn +30', () => {
   let s = newGame(['A'], { rounds: 9 });
   const plain = (/** @type {any} */ t) => t.kind === 'number' ? 10 : t.kind === 'bull' ? 25 : t.kind === 'double' ? 20 : 30;
   const [a, b, c] = s.g.targets;
   s = play(s, turn([onTarget(a), onTarget(b), onTarget(c)]));
-  assert.equal(s.players[0].score, plain(a) + plain(b) + 5 + plain(c) + 10 + 30);
+  assert.equal(s.players[0].score, plain(a) + 5 + plain(b) + 10 + plain(c) + 15 + 30);
   assert.equal(s.players[0].combo, 3);
 });
 
@@ -43,7 +43,7 @@ test('a miss or an off-target hit breaks the combo; off-target gives the last di
   assert.equal(s.players[0].combo, 0);
   assert.equal(s.g.results.join(','), 'hit,miss');
   const off = offTarget(b).segment.section % 10;
-  assert.equal(s.players[0].score, (a.kind === 'bull' ? 25 : a.kind === 'number' ? 10 : a.kind === 'double' ? 20 : 30) + off);
+  assert.equal(s.players[0].score, (a.kind === 'bull' ? 25 : a.kind === 'number' ? 10 : a.kind === 'double' ? 20 : 30) + 5 + off);
 });
 
 test('combo carries over to the next turn', () => {
