@@ -27,7 +27,7 @@ function beep(freq, dur = 0.12, delay = 0) {
 }
 const SOUNDS = {
   hit: () => beep(880), miss: () => beep(220, 0.2), bust: () => { beep(160, 0.3); beep(120, 0.4, 0.15); },
-  turnEnd: () => beep(660), undo: () => beep(440),
+  turnEnd: () => beep(660), undo: () => beep(440), heartbeat: () => { beep(70, 0.1); beep(60, 0.12, 0.16); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.14)),
 };
 
@@ -115,6 +115,7 @@ $('#setup-start').addEventListener('click', () => {
 });
 
 function startGame(config) {
+  paused = false;
   // fresh seed per game; replay (undo / resume) reuses the one stored in config
   state = createGame({ ...config, options: { ...config.options, seed: newSeed() } });
   pendingChangeUntil = 0;
@@ -181,7 +182,7 @@ function dispatch(event) {
   if (!state) return;
   const result = applyEvent(state, event);
   state = result.state;
-  pendingChangeUntil = 0;
+  if (event.kind !== 'tick') pendingChangeUntil = 0;
   saveGame(store, state);
   for (const fx of result.effects) {
     if (fx.kind === 'sound' && SOUNDS[fx.id]) SOUNDS[fx.id]();
@@ -208,7 +209,10 @@ function announce(text) {
 function render() {
   if (!state) return;
   const view = getGame(state.config.game).view;
-  $('#round-label').textContent = view.roundLabel(state);
+  const timed = !!getGame(state.config.game).onTick;
+  $('#btn-pause').hidden = !timed;
+  $('#btn-pause').textContent = paused ? '▶ 繼續' : '⏸ 暫停';
+  $('#round-label').textContent = view.roundLabel(state) + (timed && paused ? '（暫停中）' : '');
   renderQueueStrip();
   const banner = view.banner ? view.banner(state) : '';
   $('#banner').textContent = banner;
@@ -273,6 +277,15 @@ function renderTable(view) {
   table.innerHTML = head + body;
 }
 
+// ---------- countdown games: one tick per second while playing
+let paused = false;
+setInterval(() => {
+  if (!state || state.phase === 'gameEnd' || paused || !$('#freeze').hidden) return;
+  if (document.visibilityState !== 'visible' || !getGame(state.config.game).onTick) return;
+  dispatch({ kind: 'tick', ms: 1000 });
+}, 1000);
+$('#btn-pause').addEventListener('click', () => { paused = !paused; render(); });
+
 // ---------- touch picker for the selectTarget phase (e.g. balloon attack)
 let pickerTimer = null;
 let pickerKey = '';
@@ -286,7 +299,7 @@ function renderPicker(view) {
     return;
   }
   const st = view.selectTarget;
-  const key = state.history.length + ':' + state.current;
+  const key = state.history.filter((e) => e.kind !== 'tick').length + ':' + state.current;
   if (key === pickerKey) return; // already showing this pick
   pickerKey = key;
   $('#picker-prompt').textContent = st.prompt(state);

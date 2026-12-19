@@ -31,7 +31,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 | Cricket | CLASSIC | M3.5 | 已實作（待實機） |
 | Random 3 | SKILL | M3.5 | 已實作（待實機） |
 | Target Rush | ARCADE | M4 | 已實作（待實機） |
-| Hot Potato | PARTY | M4 | 未開始 |
+| Hot Potato | PARTY | M4 | 已實作（待實機） |
 | Steal | BATTLE | M4 | 已實作（待實機） |
 | Chaos | PARTY | M4 | 未開始 |
 
@@ -107,3 +107,12 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢（待實機）
 - [x] 斷線凍結不丟分（共用機制）
 - [ ] 待補：分數從對手飛向自己的動畫、負分頭像灰階
+
+### Hot Potato 熱馬鈴薯
+
+- [x] 規則與 GDD-7 一致：3–6 人、隨機一人先拿炸彈、倒數 90–150 秒依人數、持有者打中指定區（BULL 25/50 皆可）就傳給下一位並換新指定區、Double / Triple 可指定傳給任何人、投完沒傳出照順序換人且炸彈留在原持有者身上、倒數歸零持有者出局、下一顆炸彈短 15 秒（最短 45 秒）、剩一人勝
+- [x] 計時涵蓋拔鏢與走位；可暫停；鏢板斷線凍結時也停表；Undo 只退玩家動作、不退已經過去的時間
+- [x] 最後 10 秒心跳音效、一鏢傳出「秒傳」
+- [x] 單元測試覆蓋倒數、傳遞、選人、出局與縮短、心跳、中途爆炸跳過、勝負、Undo
+- [ ] Pi 3B 720p 畫面流暢（待實機）
+- [ ] 待補：炸彈在頭像間移動動畫、最後 10 秒紅框脈動

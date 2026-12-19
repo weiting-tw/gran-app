@@ -182,3 +182,16 @@ test('Steal: a triple robs the richest opponent', async ({ page }) => {
   await expect(page.locator('#players .pscore').nth(0)).toHaveText('320');
   await expect(page.locator('#players .pscore').nth(1)).toHaveText('140');
 });
+
+test('Hot Potato: countdown runs and can be paused', async ({ page }) => {
+  await page.click('button.game-card[data-game="hotpotato"]');
+  await expect(page.locator('#player-count button[data-count="2"]')).toBeHidden(); // min 3
+  await page.click('#player-count button[data-count="3"]');
+  await page.click('#setup-start');
+  await expect(page.locator('#banner')).toContainText('90 秒');
+  await expect(page.locator('#banner')).toContainText(/8[0-9] 秒/, { timeout: 5000 });
+  await page.click('#btn-pause');
+  await expect(page.locator('#round-label')).toContainText('暫停中');
+  await page.click('#btn-pause');
+  await expect(page.locator('#round-label')).not.toContainText('暫停中');
+});

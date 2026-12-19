@@ -16,7 +16,8 @@
  *   | { kind: 'undo' }
  *   | { kind: 'changePlayer' }
  *   | { kind: 'selectTarget', playerId: string }
- *   | { kind: 'choice', choice: string }} GameEvent
+ *   | { kind: 'choice', choice: string }
+ *   | { kind: 'tick', ms: number }} GameEvent   tick: time passed (countdown games), sent by the screen once a second
  *
  * @typedef {'aiming' | 'turnEnd' | 'selectTarget' | 'choice' | 'gameEnd'} Phase
  *
@@ -93,6 +94,7 @@
  * @property {(s: GameState, ctx: TurnContext) => void} [onTurnEnd]
  * @property {(s: GameState, ctx: TurnContext) => void} [onRoundEnd]  after every active player threw; may finish
  * @property {(s: GameState, ev: GameEvent, ctx: TurnContext) => void} [onEvent]  selectTarget / choice
+ * @property {(s: GameState, ms: number, ctx: TurnContext) => void} [onTick]   countdown games only
  * @property {(s: GameState) => Player[]} ranking
  * @property {GameView} view
  */

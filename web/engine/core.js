@@ -192,8 +192,12 @@ function applyDart(state, def, segment, effects) {
  */
 export function applyEvent(prev, event) {
   if (event.kind === 'undo') {
-    if (prev.history.length === 0) return { state: prev, effects: [] };
-    return { state: replay(prev.config, prev.history.slice(0, -1)), effects: [{ kind: 'sound', id: 'undo' }] };
+    // undo the last player action; time that has passed since (ticks) stays passed
+    let i = prev.history.length - 1;
+    while (i >= 0 && prev.history[i].kind === 'tick') i--;
+    if (i < 0) return { state: prev, effects: [] };
+    const history = [...prev.history.slice(0, i), ...prev.history.slice(i + 1)];
+    return { state: replay(prev.config, history), effects: [{ kind: 'sound', id: 'undo' }] };
   }
   if (prev.phase === 'gameEnd') return { state: prev, effects: [] };
 
@@ -217,6 +221,10 @@ export function applyEvent(prev, event) {
     } else {
       return { state: prev, effects: [] };
     }
+  } else if (event.kind === 'tick') {
+    if (!def.onTick || !(event.ms > 0)) return { state: prev, effects: [] };
+    def.onTick(state, event.ms, ctx);
+    if (/** @type {import('./types.js').Phase} */ (state.phase) === 'gameEnd') finishEffects(effects);
   } else if (event.kind === 'selectTarget' || event.kind === 'choice') {
     if (!def.onEvent || (state.phase !== 'selectTarget' && state.phase !== 'choice')) {
       return { state: prev, effects: [] };
