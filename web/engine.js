@@ -11,3 +11,4 @@ import './games/cricket.js';
 import './games/random3.js';
 import './games/targetrush.js';
 import './games/steal.js';
+import './games/hotpotato.js';
