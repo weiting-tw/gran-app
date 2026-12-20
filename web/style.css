@@ -24,6 +24,8 @@ header {
 .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .dot.on { background: #69f0ae; box-shadow: 0 0 8px #69f0ae; }
 .dot.off { background: #ff5252; }
+.dot.sim { background: #9aa3d6; }
+.status.sim { background: #3a4378; }
 .status.on { background: #1b5e20; }
 .status.off { background: #7f1d1d; }
 .small-btn {

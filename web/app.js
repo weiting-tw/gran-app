@@ -780,8 +780,10 @@ let btBoard = null;
 function setStatus(text, on) {
   const el = $('#board-status');
   el.textContent = text;
-  el.className = 'status ' + (on ? 'on' : 'off');
-  $('#board-dot').className = 'dot ' + (on ? 'on' : 'off');
+  // the practice board is a choice, not a problem: grey, not red
+  const look = on ? 'on' : connection.mode === 'sim' ? 'sim' : 'off';
+  el.className = 'status ' + look;
+  $('#board-dot').className = 'dot ' + look;
   $('#board-short').textContent = on ? '已連線' : connection.mode === 'sim' ? '模擬' : '未連線';
   $('#conn-open').title = text;
 }
