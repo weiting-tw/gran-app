@@ -28,6 +28,7 @@ body {
   display: flex; flex-direction: column; height: 100vh; height: 100dvh;
 }
 button, input, label { touch-action: manipulation; }
+button, input { font-family: inherit; }
 h1, h2, h3, .subtitle, .row-label, .game-name, .game-desc, .freeze-box p, #picker-prompt, #conn-hint { text-wrap: balance; }
 .pscore, .psub, #round-label, .dart, .rank, .rscore, #banner, #game-table, .qtag, #queue-strip, #board-sync { font-variant-numeric: tabular-nums; }
 header {
@@ -148,7 +149,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 }
 .dart.filled { border-style: solid; color: #fff; background: #2a3577; animation: pop .25s ease-out; }
 .dart.miss { color: #888; }
-#hint { font-size: 26px; color: var(--accent-gold); }
+#hint { font-size: 26px; color: var(--accent-gold); flex: 1 1 240px; min-width: 0; }
 
 #sim-panel { margin-top: 10px; text-align: center; }
 body.sim-off #sim-panel { display: none; }
@@ -278,6 +279,8 @@ body.sim-off #sim-panel { display: none; }
 #screen-game.active { flex-direction: column; align-items: center; gap: 10px; padding-top: 14px; padding-bottom: 0; }
 #screen-game #sim-panel { flex: none; margin-top: 0; }
 .game-actions { justify-content: center; }
+/* the on-screen board sits over the hero's board art: dim the art more while playing */
+#screen-game.active { background: rgba(11, 16, 38, .6); }
 @media (min-width: 901px) {
   #screen-game.active {
     display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 460px); grid-template-rows: 1fr auto;
