@@ -401,7 +401,7 @@ function renderResult() {
   const view = getGame(state.config.game).view;
   const queueResult = recordQueueResult();
   recordMatch();
-  $('#result-title').textContent = `🏆 ${view.title(state)} 結算`;
+  $('#result-title').textContent = `${view.title(state)} 結算`;
   $('#result-note').textContent = view.resultNote ? view.resultNote(state) : '';
   const list = $('#result-list');
   list.innerHTML = '';
@@ -479,6 +479,7 @@ function renderBoard() {
   for (const t of top) {
     section(t.title, t.rows.map((r) => ({ name: r.name, value: String(r.score) })));
   }
+  $('#board-trophy').hidden = matchHistory.length > 0;
   $('#board-sync').textContent = matchHistory.length
     ? `共 ${matchHistory.length} 場${matchHistory.some((r) => !r.synced) ? '，部分還沒存到鏢板主機' : ''}`
     : '';
@@ -874,7 +875,7 @@ async function connectBluetooth() {
   if (!bluetoothSupported()) return;
   stopSources();
   setStatus('藍牙連線中…', false);
-  $('#conn-hint').textContent = '請在瀏覽器跳出的清單選你的 GranBoard。';
+  setConnHint('請在瀏覽器跳出的清單選你的 GranBoard。');
   try {
     btBoard = await connectGranboard({
       onEvent: (ev) => (ev.kind === 'reset' ? requestChangePlayer() : onBoardHit(ev.section, ev.segType)),
@@ -886,10 +887,28 @@ async function connectBluetooth() {
     const err = /** @type {any} */ (e);
     const cancelled = err && err.name === 'NotFoundError';
     setStatus(cancelled ? '藍牙未連線，點這裡連線' : '藍牙連線失敗，點這裡重試', false);
-    $('#conn-hint').textContent = cancelled
+    setConnHint(cancelled
       ? '沒有選到鏢板。確認鏢板已開機、沒被其他手機或 App 連著，再按一次。'
-      : `連線失敗：${err && err.message ? err.message : err}`;
+      : `連線失敗：${err && err.message ? err.message : err}`);
   }
+}
+
+/**
+ * Connection hint. Parts wrapped in `backticks` become <code>: a URL stays on one line,
+ * a command (has spaces) may wrap only between its words.
+ * @param {string} text
+ */
+function setConnHint(text) {
+  const el = $('#conn-hint');
+  el.textContent = '';
+  text.split('`').forEach((part, i) => {
+    if (!part) return;
+    if (i % 2 === 0) { el.appendChild(document.createTextNode(part)); return; }
+    const code = document.createElement('code');
+    code.textContent = part;
+    if (part.includes(' ')) code.className = 'cmd';
+    el.appendChild(code);
+  });
 }
 
 function renderConnPanel() {
@@ -908,33 +927,33 @@ function renderConnPanel() {
       ? '這個瀏覽器不支援藍牙直連，請用電腦或 Android 的 Chrome／Edge（iPhone、iPad 不支援）。'
       : '藍牙直連只能在 https 或 localhost 網址使用。';
   } else if (mode === 'bridge' && mixedContentBlocked(location.protocol, bridgeUrl)) {
-    hint = 'https 網頁不能連 ws:// 的橋接。請改用藍牙直連，或在 Pi 上開 http://localhost:8000。';
+    hint = 'https 網頁不能連 ws:// 的橋接。請改用藍牙直連，或在 Pi 上開 `http://localhost:8000`。';
   } else if (mode === 'bridge' && !/^wss?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(bridgeUrl)) {
-    hint = `從別台裝置連 Pi 橋接時，Pi 上要這樣啟動：bridge.py --host 0.0.0.0 --allow-origin ${location.origin}`;
+    hint = `從別台裝置連 Pi 橋接時，Pi 上要這樣啟動：\`bridge.py --host 0.0.0.0 --allow-origin\` \`${location.origin}\``;
   } else if (mode === 'sim') {
     hint = '只用畫面上的模擬鏢盤，不連實體鏢板。';
   }
-  if (hint || !$('#conn-hint').textContent) $('#conn-hint').textContent = hint;
+  if (hint || !$('#conn-hint').textContent) setConnHint(hint);
 }
 
-function openConnPanel() { $('#conn-hint').textContent = ''; renderConnPanel(); $('#conn').hidden = false; }
+function openConnPanel() { setConnHint(''); renderConnPanel(); $('#conn').hidden = false; }
 $('#conn-open').addEventListener('click', openConnPanel);
 $('#conn-close').addEventListener('click', () => { $('#conn').hidden = true; });
 for (const b of $$('#conn-modes button')) {
   b.addEventListener('click', () => {
     connection = { ...connection, mode: /** @type {any} */ (b.dataset.mode) };
     saveConnection(store, connection);
-    $('#conn-hint').textContent = '';
+    setConnHint('');
     startConnection();
   });
 }
 $('#conn-bt-connect').addEventListener('click', connectBluetooth);
 $('#conn-url-save').addEventListener('click', () => {
   const url = $('#conn-url').value.trim();
-  if (!validBridgeUrl(url)) { $('#conn-hint').textContent = '位址格式要像 ws://192.168.1.20:8765'; return; }
+  if (!validBridgeUrl(url)) { setConnHint('位址格式要像 `ws://192.168.1.20:8765`'); return; }
   connection = { mode: 'bridge', bridgeUrl: url };
   saveConnection(store, connection);
-  $('#conn-hint').textContent = '';
+  setConnHint('');
   startConnection();
 });
 

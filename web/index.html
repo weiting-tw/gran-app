@@ -2,16 +2,20 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1026">
 <!-- only our own scripts; the bridge WebSocket is the one outside connection -->
 <meta http-equiv="Content-Security-Policy"
   content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>GranBoard Arcade</title>
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/app-icon.jpg">
+<link rel="apple-touch-icon" href="assets/app-icon.jpg">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <header>
-  <div id="logo">🎯 GranBoard Arcade</div>
+  <div id="logo"><img class="brand-icon" src="assets/app-icon.jpg" alt="" width="36" height="36"><span>GranBoard Arcade</span></div>
   <button id="conn-open" class="conn-chip" aria-label="鏢板連線設定">
     <span id="board-dot" class="dot off" aria-hidden="true"></span>
     <span id="board-short">未連線</span>
@@ -34,16 +38,16 @@
     <h3 class="category-title">CLASSIC 經典競技</h3>
     <div class="game-cards">
       <button class="game-card" data-game="countup">
-        <span class="game-name">Count Up</span>
-        <span class="game-desc">累分挑戰 · 1–6 人 · 4/8 回合</span>
+        <span class="game-name"><span class="game-en">Count Up</span><span class="game-zh">累分挑戰</span></span>
+        <span class="game-desc"><span class="phrase">1–6 人</span> · <span class="phrase">4/8 回合</span></span>
       </button>
       <button class="game-card" data-game="501">
-        <span class="game-name">301 / 501 / 701</span>
-        <span class="game-desc">倒扣到剛好 0，爆分作廢</span>
+        <span class="game-name"><span class="game-en">301 / 501 / 701</span><span class="game-zh">倒扣賽</span></span>
+        <span class="game-desc"><span class="phrase">倒扣到剛好 0，爆分作廢</span></span>
       </button>
       <button class="game-card" data-game="cricket">
-        <span class="game-name">Cricket 板球</span>
-        <span class="game-desc">搶開 15–20 與 BULL · 2–4 人</span>
+        <span class="game-name"><span class="game-en">Cricket</span><span class="game-zh">板球</span></span>
+        <span class="game-desc"><span class="phrase">搶開 15–20 與 BULL</span> · <span class="phrase">2–4 人</span></span>
       </button>
     </div>
   </div>
@@ -51,38 +55,38 @@
   <div class="category">
     <h3 class="category-title">BATTLE 對戰競技</h3>
     <div class="game-cards">
-      <button class="game-card" data-game="steal"><span class="game-name">Steal 竊分大盜</span><span class="game-desc">Double / Triple 偷首富的分 · 2–4 人</span></button>
+      <button class="game-card" data-game="steal"><span class="game-name"><span class="game-en">Steal</span><span class="game-zh">竊分大盜</span></span><span class="game-desc"><span class="phrase">Double / Triple 偷首富的分</span> · <span class="phrase">2–4 人</span></span></button>
     </div>
   </div>
 
   <div class="category">
     <h3 class="category-title">ARCADE 街機娛樂</h3>
     <div class="game-cards">
-      <button class="game-card" data-game="balloon"><span class="game-name">吹氣球 Balloon Pop</span><span class="game-desc">灌氣到 100 · BULL 放對手的氣 · 2–4 人</span></button>
-      <button class="game-card" data-game="targetrush"><span class="game-name">Target Rush 目標快閃</span><span class="game-desc">每鏢一個目標 · 連擊加分 · 1–4 人</span></button>
+      <button class="game-card" data-game="balloon"><span class="game-name"><span class="game-en">Balloon Pop</span><span class="game-zh">吹氣球</span></span><span class="game-desc"><span class="phrase">灌氣到 100</span> · <span class="phrase">BULL 放對手的氣</span> · <span class="phrase">2–4 人</span></span></button>
+      <button class="game-card" data-game="targetrush"><span class="game-name"><span class="game-en">Target Rush</span><span class="game-zh">目標快閃</span></span><span class="game-desc"><span class="phrase">每鏢一個目標</span> · <span class="phrase">連擊加分</span> · <span class="phrase">1–4 人</span></span></button>
     </div>
   </div>
 
   <div class="category">
     <h3 class="category-title">PARTY 派對互動</h3>
     <div class="game-cards">
-      <button class="game-card" id="open-queue"><span class="game-name">排隊擂台 Queue King</span><span class="game-desc">多人排隊 · 輸家下場、勝者續打 · 3 人以上</span></button>
-      <button class="game-card" data-game="hotpotato"><span class="game-name">Hot Potato 熱馬鈴薯</span><span class="game-desc">打中指定區把炸彈丟出去 · 3–6 人</span></button>
-      <button class="game-card" data-game="chaos"><span class="game-name">Chaos 混沌規則</span><span class="game-desc">每回合一張規則卡 · 2–6 人</span></button>
+      <button class="game-card" id="open-queue"><span class="game-name"><span class="game-en">Queue King</span><span class="game-zh">排隊擂台</span></span><span class="game-desc"><span class="phrase">多人排隊</span> · <span class="phrase">輸家下場、勝者續打</span> · <span class="phrase">3 人以上</span></span></button>
+      <button class="game-card" data-game="hotpotato"><span class="game-name"><span class="game-en">Hot Potato</span><span class="game-zh">熱馬鈴薯</span></span><span class="game-desc"><span class="phrase">打中指定區把炸彈丟出去</span> · <span class="phrase">3–6 人</span></span></button>
+      <button class="game-card" data-game="chaos"><span class="game-name"><span class="game-en">Chaos</span><span class="game-zh">混沌規則</span></span><span class="game-desc"><span class="phrase">每回合一張規則卡</span> · <span class="phrase">2–6 人</span></span></button>
     </div>
   </div>
 
   <div class="category">
     <h3 class="category-title">SKILL 技巧挑戰</h3>
     <div class="game-cards">
-      <button class="game-card" data-game="random3"><span class="game-name">Random 3 隨機三目標</span><span class="game-desc">每回合 3 個目標依序打 · 1–4 人</span></button>
+      <button class="game-card" data-game="random3"><span class="game-name"><span class="game-en">Random 3</span><span class="game-zh">隨機三目標</span></span><span class="game-desc"><span class="phrase">每回合 3 個目標依序打</span> · <span class="phrase">1–4 人</span></span></button>
     </div>
   </div>
 
   <div class="category">
     <h3 class="category-title">CUSTOM 自訂遊戲</h3>
     <div class="game-cards">
-      <div class="game-card soon"><span class="game-name">自訂規則</span><span class="game-desc">即將推出</span></div>
+      <div class="game-card soon"><span class="game-name"><span class="game-en">Custom</span><span class="game-zh">自訂規則</span></span><span class="game-desc"><span class="phrase">即將推出</span></span></div>
     </div>
   </div>
 </section>
@@ -150,6 +154,7 @@
 
 <!-- 排行榜 -->
 <section id="screen-board" class="screen">
+  <img id="board-trophy" class="trophy-art" src="assets/trophy-badge.jpg" alt="" width="160" height="160" hidden>
   <h1>🏆 排行榜</h1>
   <p id="board-sync" class="subtitle"></p>
   <div id="board-content"></div>
@@ -175,21 +180,22 @@
     <div id="darts"></div>
     <div id="hint" aria-live="polite"></div>
   </div>
-  <div class="actions">
-    <button id="btn-miss" class="big-btn">MISS 脫靶</button>
-    <button id="btn-undo" class="big-btn ghost">UNDO 修正</button>
-    <button id="btn-change" class="big-btn primary">換人 ▶</button>
-  </div>
  </div>
   <div id="sim-panel">
     <div class="sim-title">模擬鏢盤（點區塊注入命中）</div>
     <div id="sim-board"></div>
   </div>
+  <div class="actions game-actions">
+    <button id="btn-miss" class="big-btn">MISS 脫靶</button>
+    <button id="btn-undo" class="big-btn ghost">UNDO 修正</button>
+    <button id="btn-change" class="big-btn primary">換人 ▶</button>
+  </div>
 </section>
 
 <!-- 結算 -->
 <section id="screen-result" class="screen">
-  <h1 id="result-title">🏆 結算</h1>
+  <img class="trophy-art" src="assets/trophy-badge.jpg" alt="" width="160" height="160">
+  <h1 id="result-title">結算</h1>
   <p id="result-note" class="subtitle"></p>
   <div id="result-list"></div>
   <div id="queue-next" hidden>
