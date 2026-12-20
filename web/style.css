@@ -13,7 +13,19 @@ header {
   padding: 10px 20px; background: rgba(0,0,0,.35);
 }
 #logo { font-size: 24px; font-weight: 800; letter-spacing: 1px; }
-.status { margin-left: auto; font-size: 18px; padding: 6px 14px; border-radius: 999px; }
+.status { font-size: 18px; padding: 6px 14px; border-radius: 999px; align-self: flex-start; }
+/* header: one small button with a status dot; everything else lives in the settings panel */
+.conn-chip {
+  margin-left: auto; display: flex; align-items: center; gap: 8px; min-height: 44px;
+  font-size: 18px; padding: 6px 14px; border-radius: 999px; border: 2px solid #5b6abf;
+  background: #232c5c; color: #fff; cursor: pointer;
+}
+.conn-chip .gear { font-size: 20px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.dot.on { background: #69f0ae; box-shadow: 0 0 8px #69f0ae; }
+.dot.off { background: #ff5252; }
+.dot.sim { background: #9aa3d6; }
+.status.sim { background: #3a4378; }
 .status.on { background: #1b5e20; }
 .status.off { background: #7f1d1d; }
 .small-btn {
@@ -195,7 +207,6 @@ body.sim-off #sim-panel { display: none; }
 .board-section { margin-bottom: 28px; }
 
 /* board connection settings */
-.status { cursor: pointer; }
 #conn {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
   background: rgba(5, 8, 25, .82);
@@ -216,6 +227,8 @@ body.sim-off #sim-panel { display: none; }
   border: 2px solid #5b6abf; background: #0b1026; color: #fff; user-select: text;
 }
 #conn-hint { color: #ffcc80; min-height: 1.4em; word-break: break-all; }
+#conn-hint:empty { display: none; }
+.conn-sim { margin: 0; font-size: inherit; }
 
 /* ---------- game screen layout: score column + on-screen board beside it */
 #game-main { flex: 1; min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: center; }
@@ -251,7 +264,8 @@ body.sim-off #sim-panel { display: none; }
 @media (max-width: 900px) {
   header { gap: 8px; padding: 8px 10px; flex-wrap: wrap; }
   #logo { font-size: 18px; }
-  .status { font-size: 14px; padding: 5px 10px; }
+  .status { font-size: 15px; padding: 5px 10px; }
+  .conn-chip { font-size: 15px; padding: 4px 12px; min-height: 40px; }
   .small-btn { font-size: 14px; padding: 8px 12px; min-height: 40px; border-radius: 10px; }
   .screen { padding: 14px 14px; }
 
@@ -329,6 +343,8 @@ body.sim-off #sim-panel { display: none; }
 /* phones: one game per row */
 @media (max-width: 520px) {
   .game-card { width: 100%; min-height: 96px; }
+  #board-short { display: none; }
+  .conn-chip { padding: 4px 10px; }
   #logo { font-size: 16px; }
 }
 

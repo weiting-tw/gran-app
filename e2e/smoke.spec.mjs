@@ -281,7 +281,7 @@ test('connection settings: Bluetooth straight to the board scores real hits', as
 });
 
 test('connection settings: bad bridge address gets a clear hint, sim mode needs no board', async ({ page }) => {
-  await page.click('#board-status');
+  await page.click('#conn-open');
   await page.click('#conn-modes button[data-mode="bridge"]');
   await page.fill('#conn-url', 'http://not-a-socket');
   await page.click('#conn-url-save');
@@ -311,3 +311,17 @@ for (const [w, h, name] of SHOT_SIZES) {
     await page.screenshot({ path: `e2e-screenshots/connection-${name}.png` });
   });
 }
+
+test('the header stays small; the on-screen board is switched in the connection settings', async ({ page }) => {
+  await expect(page.locator('header button')).toHaveCount(1);
+  await page.click('#conn-open');
+  await page.uncheck('#sim-show');
+  await page.click('#conn-close');
+  await page.click('button.game-card[data-game="countup"]');
+  await page.click('#setup-start');
+  await expect(page.locator('#sim-panel')).toBeHidden();
+  await page.click('#conn-open');
+  await page.check('#sim-show');
+  await page.click('#conn-close');
+  await expect(page.locator('#sim-panel')).toBeVisible();
+});
