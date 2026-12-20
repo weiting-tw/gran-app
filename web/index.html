@@ -152,6 +152,26 @@
   </div>
 </section>
 
+<!-- 鏢板測試（測 #6 編碼用）：每鏢顯示判讀的格子與原始值，不計分 -->
+<section id="screen-boardtest" class="screen">
+  <h2>鏢板測試</h2>
+  <p class="subtitle">打一鏢就顯示鏢板判讀成哪一格；測試中不計分</p>
+  <div id="bt-main">
+    <div id="bt-info">
+      <div id="bt-last" aria-live="polite">打一鏢試試</div>
+      <div id="bt-raw"></div>
+      <div id="bt-progress"></div>
+      <ol id="bt-log"></ol>
+    </div>
+    <div id="bt-board"></div>
+  </div>
+  <div class="actions">
+    <button id="bt-copy" class="big-btn ghost">複製紀錄</button>
+    <button id="bt-clear" class="big-btn ghost">清除</button>
+    <button id="bt-exit" class="big-btn primary">結束測試</button>
+  </div>
+</section>
+
 <!-- 排行榜 -->
 <section id="screen-board" class="screen">
   <img id="board-trophy" class="trophy-art" src="assets/trophy-badge.jpg" alt="" width="160" height="160" hidden>
@@ -251,6 +271,7 @@
       </div>
     </div>
     <p id="conn-hint" aria-live="polite"></p>
+    <button id="conn-test" class="small-btn conn-test">鏢板測試模式：看每一鏢判讀成哪一格</button>
     <label class="check-row conn-sim">
       <input type="checkbox" id="sim-show" checked> 對戰畫面顯示模擬鏢盤（點區塊就能記分）
     </label>

@@ -1,6 +1,8 @@
 import { createGameWithEffects, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
 import { saveGame, loadGame, clearGame } from './session.js';
 import { bluetoothSupported, connectGranboard } from './board/granboard.js';
+import { drawDartboard } from './board/dartboard.js';
+import { createBoardTest } from './board/boardtest.js';
 import {
   CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked,
 } from './board/connection.js';
@@ -16,7 +18,7 @@ const store = window.localStorage;
 const $ = (s) => document.querySelector(s);
 /** @param {string} s @returns {any[]} */
 const $$ = (s) => [...document.querySelectorAll(s)];
-const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board'];
+const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board', 'boardtest'];
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
   if (name !== 'game') setMoreOpen(false);
@@ -696,50 +698,7 @@ $('#result-menu').addEventListener('click', leaveGame);
 $('#result-again').addEventListener('click', () => startGame(lastConfig));
 
 // ---------- simulated dartboard (clickable SVG)
-const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
-function wedge(cx, cy, r0, r1, a0, a1) {
-  const p = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
-  const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
-  return `M${x0},${y0} A${r1},${r1} 0 0 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 0 0 ${x3},${y3} Z`;
-}
-function buildSimBoard() {
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 200 200');
-  /** @type {[number, number, import('./engine/types.js').SegType][]} */
-  const rings = [ // [r0, r1, segType]
-    [88, 98, 'double'], [58, 88, 'single'], [48, 58, 'triple'], [18, 48, 'single'],
-  ];
-  ORDER.forEach((num, i) => {
-    const a0 = (i - 0.5) * Math.PI / 10, a1 = (i + 0.5) * Math.PI / 10;
-    for (const [r0, r1, segType] of rings) {
-      const path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', wedge(100, 100, r0, r1, a0, a1));
-      const colored = segType !== 'single';
-      path.setAttribute('fill', colored ? (i % 2 ? '#2e7d32' : '#c62828') : (i % 2 ? '#e8dcc0' : '#222'));
-      path.addEventListener('click', () => dispatch({ kind: 'hit', segment: makeSegment(num, segType) }));
-      svg.appendChild(path);
-    }
-    const label = document.createElementNS(NS, 'text');
-    const a = i * Math.PI / 10;
-    label.setAttribute('x', String(100 + 93 * Math.sin(a)));
-    label.setAttribute('y', String(100 - 93 * Math.cos(a) + 4));
-    label.setAttribute('text-anchor', 'middle');
-    label.textContent = String(num);
-    svg.appendChild(label);
-  });
-  /** @type {[number, import('./engine/types.js').SegType, string][]} */
-  const bulls = [[18, 'single', '#2e7d32'], [9, 'double', '#c62828']];
-  for (const [r, segType, fill] of bulls) {
-    const c = document.createElementNS(NS, 'circle');
-    c.setAttribute('cx', '100'); c.setAttribute('cy', '100'); c.setAttribute('r', String(r));
-    c.setAttribute('fill', fill);
-    c.addEventListener('click', () => dispatch({ kind: 'hit', segment: makeSegment(25, segType) }));
-    svg.appendChild(c);
-  }
-  $('#sim-board').appendChild(svg);
-}
-buildSimBoard();
+$('#sim-board').appendChild(drawDartboard((section, segType) => dispatch({ kind: 'hit', segment: makeSegment(section, segType) })));
 
 // the on-screen board hides itself once a real board is connected (it would take
 // half the screen), unless someone switched it on or off by hand
@@ -808,6 +767,29 @@ function onBoardConnection(connected, label) {
   renderConnPanel();
 }
 
+// ---------- board test screen: show what every signal is read as, score nothing
+const boardTest = createBoardTest({
+  board: $('#bt-board'), last: $('#bt-last'), raw: $('#bt-raw'), progress: $('#bt-progress'), log: $('#bt-log'),
+});
+const testing = () => $('#screen-boardtest').classList.contains('active');
+$('#conn-test').addEventListener('click', () => {
+  $('#conn').hidden = true;
+  boardTest.reset();
+  show('boardtest');
+});
+$('#bt-clear').addEventListener('click', () => boardTest.reset());
+$('#bt-exit').addEventListener('click', () => { renderResumeBar(); show('menu'); });
+$('#bt-copy').addEventListener('click', async () => {
+  const btn = $('#bt-copy');
+  try {
+    await navigator.clipboard.writeText(boardTest.logText());
+    btn.textContent = '已複製';
+  } catch {
+    btn.textContent = '無法複製，請長按紀錄選取';
+  }
+  setTimeout(() => { btn.textContent = '複製紀錄'; }, 2000);
+});
+
 function onBoardHit(section, segType) {
   if (!isBoardSegment(section, segType)) return; // never trust the wire blindly
   dispatch({ kind: 'hit', segment: makeSegment(section, segType) });
@@ -841,7 +823,10 @@ function connectBridge(url, gen) {
     try { ev = JSON.parse(msg.data); } catch { return; }
     onBridgeStats(ev);
     if (ev.type === 'board') onBoardConnection(!!ev.connected, '鏢板已連線（Pi 橋接）');
-    else if (ev.type === 'hit') onBoardHit(ev.section, ev.segType);
+    else if (testing() && (ev.type === 'hit' || ev.type === 'unknown' || ev.type === 'changePlayer')) {
+      const raw = typeof ev.raw === 'string' ? ev.raw.slice(0, 40) : ev.type === 'changePlayer' ? '66-84-78-64' : '';
+      boardTest.signal(raw, ev.type === 'hit' ? ev : null);
+    } else if (ev.type === 'hit') onBoardHit(ev.section, ev.segType);
     else if (ev.type === 'changePlayer') requestChangePlayer();
   };
   ws.onclose = () => {
@@ -891,7 +876,12 @@ async function connectBluetooth() {
   setConnHint('請在瀏覽器跳出的清單選你的 GranBoard。');
   try {
     btBoard = await connectGranboard({
-      onEvent: (ev) => (ev.kind === 'reset' ? requestChangePlayer() : onBoardHit(ev.section, ev.segType)),
+      onSignal: (raw) => { if (testing()) boardTest.signal(raw); },
+      onEvent: (ev) => {
+        if (testing()) return;
+        if (ev.kind === 'reset') requestChangePlayer();
+        else onBoardHit(ev.section, ev.segType);
+      },
       onConnection: (c) => onBoardConnection(c, `鏢板已連線（藍牙：${btBoard ? btBoard.name : 'GranBoard'}）`),
     });
     onBoardConnection(true, `鏢板已連線（藍牙：${btBoard.name}）`);

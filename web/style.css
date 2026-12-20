@@ -247,6 +247,30 @@ body.sim-off #sim-panel { display: none; }
 #board-content { width: 100%; max-width: 900px; }
 .board-section { margin-bottom: 28px; }
 
+/* board test screen (issue #6): read-out of every signal, a board that lights up what was hit */
+.conn-test { align-self: flex-start; }
+#screen-boardtest h2 { margin-bottom: 4px; }
+#bt-main { width: 100%; max-width: 1100px; display: flex; gap: 32px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+#bt-info { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+#bt-last { font-size: 44px; font-weight: 700; min-height: 1.3em; color: var(--accent-gold); text-wrap: balance; }
+#bt-last.unknown { color: var(--accent-primary); user-select: text; }
+#bt-last.reset { color: var(--text-soft); }
+#bt-raw { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 20px; color: var(--text-muted); user-select: text; min-height: 1.4em; }
+#bt-progress { font-size: 18px; color: var(--text-soft); }
+#bt-log {
+  list-style: none; font-size: 17px; font-variant-numeric: tabular-nums; user-select: text;
+  max-height: 34vh; overflow-y: auto; background: rgba(0, 0, 0, .25); border-radius: 12px; padding: 8px 12px;
+}
+#bt-log:empty { display: none; }
+#bt-log li { padding: 3px 0; border-bottom: 1px solid rgba(91, 106, 191, .25); }
+#bt-log li.unknown { color: #ff8a80; font-weight: 700; }
+#bt-board { flex: 0 1 420px; }
+#bt-board svg { width: min(420px, 100%, 60vh); height: auto; aspect-ratio: 1; display: block; margin: 0 auto; }
+#bt-board .seg { opacity: .35; stroke: #222; stroke-width: .6; transition: opacity .2s; }
+#bt-board .seg.tested { opacity: 1; }
+#bt-board .seg.lit { fill: var(--accent-gold); opacity: 1; }
+#bt-board text { font-size: 11px; fill: #fff; font-weight: 700; pointer-events: none; }
+
 /* board connection settings */
 #conn {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
@@ -409,6 +433,9 @@ body.sim-off #sim-panel { display: none; }
   .conn-title { font-size: 26px; }
   .conn-row { flex-wrap: wrap; }
   #conn-url { font-size: 16px; min-width: 0; }
+  #bt-last { font-size: 28px; }
+  #bt-log { font-size: 14px; max-height: 28vh; }
+  #bt-main { gap: 14px; }
 }
 
 /* phones: one game per row */
