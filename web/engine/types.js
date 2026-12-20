@@ -5,7 +5,8 @@
  * @typedef {{ section: number, segType: SegType, value: number, shortName: string }} Segment
  *
  * @typedef {{ id: string, name: string, color: string, score: number,
- *   bestDart: number, eliminated: boolean, [extra: string]: any }} Player
+ *   bestDart: number, eliminated: boolean, benched?: boolean, [extra: string]: any }} Player
+ *   benched: sits out the current tiebreak round (not eliminated, just not playing it)
  *
  * @typedef {{ kind: 'sound', id: string }
  *   | { kind: 'announce', text: string }
@@ -17,7 +18,8 @@
  *   | { kind: 'changePlayer' }
  *   | { kind: 'selectTarget', playerId: string }
  *   | { kind: 'choice', choice: string }
- *   | { kind: 'tick', ms: number }} GameEvent   tick: time passed (countdown games), sent by the screen once a second
+ *   | { kind: 'tick', ms: number, barrier?: boolean }} GameEvent   tick: time passed (countdown games), sent by the screen once a second;
+ *   barrier: this tick knocked someone out, so undo stops here (the core sets it)
  *
  * @typedef {'aiming' | 'turnEnd' | 'selectTarget' | 'choice' | 'gameEnd'} Phase
  *

@@ -185,6 +185,8 @@ function requestChangePlayer() {
 // ---------- engine dispatch + effects
 function dispatch(event) {
   if (!state) return;
+  // the game is over: a stray dart or RESET on the result screen must not touch it
+  if (state.phase === 'gameEnd' && event.kind !== 'undo') return;
   const prev = state;
   const result = applyEvent(state, event);
   state = result.state;
@@ -240,7 +242,7 @@ function render() {
   state.players.forEach((p, i) => {
     const isCurrent = i === state.current && state.phase !== 'gameEnd';
     const div = document.createElement('div');
-    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated ? ' out' : '');
+    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '');
     div.style.setProperty('--pc', p.color);
     const meter = view.meter
       ? `<div class="meter"><div class="meter-fill" style="transform:scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})"></div></div>`
@@ -249,7 +251,7 @@ function render() {
     div.innerHTML = `<div class="pname">${escapeHtml(p.name)}${badge ? ' <span class="badge">' + escapeHtml(badge) + '</span>' : ''}</div>
       ${meter}
       <div class="pscore">${escapeHtml(String(view.score(p, state)))}</div>
-      <div class="psub">${escapeHtml(view.sub(p, state, isCurrent))}</div>`;
+      <div class="psub">${escapeHtml(p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent))}</div>`;
     box.appendChild(div);
   });
 
@@ -455,12 +457,17 @@ function startQueueMatch() {
 }
 
 /** Feed the finished bout into the queue once; returns the winner's name or null. */
+let queueRecordedSeed = null; // one queue result per game, even if the result screen is drawn twice
+let queueRecordedWinner = null;
 function recordQueueResult() {
   if (!isQueueMatch(state)) return null;
+  if (queueRecordedSeed === state.config.options.seed) return queueRecordedWinner;
   const winnerIdx = state.winnerIds.map((id) => state.players.findIndex((p) => p.id === id));
   queue = recordResult(queue, winnerIdx);
   saveQueue();
-  return contender(queue, queue.lastWinner).name;
+  queueRecordedSeed = state.config.options.seed;
+  queueRecordedWinner = contender(queue, queue.lastWinner).name;
+  return queueRecordedWinner;
 }
 
 function renderQueueNext(winnerName) {

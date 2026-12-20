@@ -43,6 +43,8 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 - [ ] Pi 3B 720p 畫面流暢，動畫只用 CSS transform/opacity
 - [ ] 斷線凍結不丟分，重連後可繼續
 
+> 平手與結算規則統一見 [game-design.md「共通平手原則」](game-design.md)：加賽只由並列者進行、結算後不再接受命中、爆炸不可被 Undo 跨越（#25）。
+
 ## 逐款對齊紀錄
 
 ### Count Up / 301・501・701

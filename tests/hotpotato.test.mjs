@@ -117,3 +117,21 @@ test('replaying folded ticks lands on exactly the live state, explosions include
     assert.deepEqual(replay(s.config, s.history), s);
   }
 });
+
+test('undo cannot reach back past an explosion (it would blow up someone else)', () => {
+  let s = newGame(['A', 'B', 'C']);
+  const first = s.g.holder;
+  s = play(s, [MISS_EV, tick(90_000)]);
+  assert.equal(s.players.find((p) => p.id === first)?.eliminated, true);
+  assert.equal(applyEvent(s, UNDO).state, s, 'the explosion stands');
+  // play after the explosion can still be undone, up to the explosion
+  if (s.phase === 'turnEnd') s = play(s, [CHANGE]);
+  if (s.phase === 'selectTarget') s = play(s, [{ kind: 'selectTarget', playerId: s.players.find((p) => !p.eliminated && p.id !== s.g.holder)?.id ?? '' }]);
+  assert.equal(s.phase, 'aiming');
+  const before = s;
+  s = play(s, [MISS_EV]);
+  const afterUndo = applyEvent(s, UNDO).state;
+  assert.equal(afterUndo.darts.length, before.darts.length);
+  assert.notEqual(afterUndo, s);
+  assert.equal(afterUndo.players.find((p) => p.id === first)?.eliminated, true);
+});
