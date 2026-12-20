@@ -96,3 +96,24 @@ test('undo takes back the pass but not the time that passed', () => {
   assert.equal(s.g.holder, holder);
   assert.equal(s.g.timeLeft, 85_000);
 });
+
+test('back-to-back ticks fold into one history event', () => {
+  let s = newGame(['A', 'B', 'C']);
+  for (let i = 0; i < 10; i++) s = play(s, [tick(1000)]);
+  assert.equal(s.history.length, 1);
+  assert.deepEqual(s.history[0], { kind: 'tick', ms: 10_000 });
+});
+
+test('replaying folded ticks lands on exactly the live state, explosions included', async () => {
+  const { replay } = await import('../web/engine.js');
+  for (const seed of [1, 2, 3, 4, 5]) {
+    let s = newGame(['A', 'B', 'C', 'D'], seed);
+    for (let i = 0; i < 400 && s.phase !== 'gameEnd'; i++) {
+      s = play(s, [tick(1000)]);
+      if (i % 4 === 0) s = play(s, s.phase === 'turnEnd' ? [CHANGE] : [targetHit(s.g.target)]);
+      if (i % 7 === 0 && s.phase === 'selectTarget') s = play(s, [{ kind: 'selectTarget', playerId: s.players.find((p) => !p.eliminated && p.id !== s.g.holder)?.id ?? '' }]);
+    }
+    assert.ok(s.g.bombRound > 1, 'test should cross at least one explosion');
+    assert.deepEqual(replay(s.config, s.history), s);
+  }
+});

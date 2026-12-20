@@ -79,7 +79,29 @@ export function createGame(config) {
 }
 
 /** @param {GameState} s @returns {GameState} */
-const clone = (s) => JSON.parse(JSON.stringify(s));
+const clone = (s) => {
+  // history is append-only and never mutated, so share it instead of deep-copying it
+  // on every event (it is the biggest part of the state, and grows all game)
+  const { history, ...rest } = s;
+  const copy = JSON.parse(JSON.stringify(rest));
+  copy.history = history;
+  return copy;
+};
+
+/**
+ * Append an event; back-to-back ticks fold into one so countdown games don't
+ * grow the history (and every undo replay) by one event per second.
+ * @param {GameEvent[]} history @param {GameEvent} event
+ */
+function appendEvent(history, event) {
+  const last = history[history.length - 1];
+  if (event.kind === 'tick' && last?.kind === 'tick') {
+    /** @type {GameEvent} */
+    const merged = { kind: 'tick', ms: last.ms + event.ms };
+    return [...history.slice(0, -1), merged];
+  }
+  return [...history, event];
+}
 
 /**
  * @param {GameState} state
@@ -237,7 +259,7 @@ export function applyEvent(prev, event) {
     return { state: prev, effects: [] };
   }
 
-  state.history = [...prev.history, event];
+  state.history = appendEvent(prev.history, event);
   return { state, effects };
 }
 
