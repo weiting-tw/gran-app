@@ -63,3 +63,14 @@ test('local history keeps the newest records and survives bad data', () => {
   m.set('granboard.stats.v1', '{oops');
   assert.deepEqual(loadHistory(store), []);
 });
+
+test('records from outside are shape-checked before use', async () => {
+  const { isRecord } = await import('../web/stats.js');
+  const good = matchRecord(countUp(1, 0), 9);
+  assert.equal(isRecord(good), true);
+  for (const bad of [null, {}, { ...good, players: 'x' }, { ...good, playedAt: 'now' },
+    { ...good, players: [{ name: 1 }] }, { ...good, players: [{ name: 'A', score: 'NaN' }] }]) {
+    assert.equal(isRecord(bad), false);
+  }
+  assert.equal(mergeHistory([], [/** @type {any} */ ({ junk: true }), good]).length, 1);
+});

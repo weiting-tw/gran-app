@@ -61,7 +61,7 @@ bridge/tests/            橋接測試（pytest）
 ## 一般電腦模擬測試（無鏢板）
 
 ```bash
-yarn dev                                     # 終端機 1：靜態頁面（= python3 -m http.server 8000 -d web）
+yarn dev                                     # 終端機 1：靜態頁面（= python3 -m http.server 8000 --bind 127.0.0.1 -d web）
 pip install websockets                       # 終端機 2（只需模擬時）
 python3 bridge/bridge.py --simulate          # stdin 輸入 T20 / BULL / RESET 注入
 # 瀏覽器開 http://localhost:8000
@@ -95,7 +95,7 @@ sudo cp granboard-bridge.service /etc/systemd/system/
 sudo systemctl enable --now granboard-bridge
 
 # 2. 靜態頁面（任一方式；範例用 python）
-cd ~/gran-app/web && python3 -m http.server 8000 &
+cd ~/gran-app/web && python3 -m http.server 8000 --bind 127.0.0.1 &
 
 # 3. Chromium kiosk
 chromium-browser --kiosk --noerrdialogs --disable-infobars \

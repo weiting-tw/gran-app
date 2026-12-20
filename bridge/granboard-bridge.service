@@ -10,6 +10,10 @@ WorkingDirectory=/home/pi/gran-app/bridge
 ExecStart=/usr/bin/python3 /home/pi/gran-app/bridge/bridge.py
 Restart=always
 RestartSec=3
+# hardening: no privilege gain, read-only OS, private /tmp (BLE goes through D-Bus, unaffected)
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target

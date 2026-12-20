@@ -11,8 +11,13 @@ JSON events to WebSocket clients:
   {"type":"board","connected":true/false}                 connection state
   {"type":"unknown","raw":"..."}                          unmapped signal
 
-Clients may inject fake hits (simulation): send {"type":"inject",
+In --simulate mode clients may inject fake hits: send {"type":"inject",
 "section":20,"segType":"triple"} or {"type":"inject","shortName":"T20"}.
+With a real board, inject is refused so nobody on the network can fake hits.
+
+Security: listens on 127.0.0.1 by default (the kiosk runs on the same Pi)
+and only accepts browser connections from the kiosk page's origin. Use
+--host 0.0.0.0 plus --allow-origin http://<pi-ip>:8000 to let other devices in.
 
 Match history (SQLite, see stats.py):
   {"type":"saveMatch","match":{...}}  -> {"type":"matchSaved","id":"..."}
@@ -40,6 +45,16 @@ SERVICE_UUID = "442f1570-8a00-9a28-cbe1-e1d4212d53eb"
 clients: set = set()
 board_connected = False
 db = None  # sqlite3 connection, opened in main()
+allow_inject = False  # only in --simulate
+
+MAX_CLIENTS = 16
+MAX_MESSAGE_BYTES = 64 * 1024
+DEFAULT_ORIGINS = ("http://localhost:8000", "http://127.0.0.1:8000")
+
+
+def allowed_origins(extra) -> list:
+    """Kiosk page origins, plus any the user adds; None = non-browser clients (no Origin header)."""
+    return [*DEFAULT_ORIGINS, *(o.rstrip("/") for o in extra or []), None]
 
 
 def now_ms() -> int:
@@ -119,6 +134,9 @@ def handle_request(msg, conn):
 
 
 async def ws_handler(ws) -> None:
+    if len(clients) >= MAX_CLIENTS:
+        await ws.close(1013, "too many clients")
+        return
     clients.add(ws)
     try:
         await ws.send(json.dumps({"type": "board", "connected": board_connected}))
@@ -127,7 +145,7 @@ async def ws_handler(ws) -> None:
                 msg = json.loads(raw)
             except ValueError:
                 continue
-            seg = inject_segment(msg)
+            seg = inject_segment(msg) if allow_inject else None
             if seg:
                 await broadcast(segment_event(seg, raw="inject"))
                 continue
@@ -214,20 +232,30 @@ async def stdin_loop() -> None:
             print(f"[bridge] cannot parse: {line.strip()!r}", flush=True)
 
 
+def serve(host: str, port: int, extra_origins=()):
+    """WebSocket server with the origin allowlist and message size cap applied."""
+    return websockets.serve(ws_handler, host, port,
+                            origins=allowed_origins(extra_origins), max_size=MAX_MESSAGE_BYTES)
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--simulate", action="store_true", help="no board; stdin injection")
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="127.0.0.1 = kiosk on this Pi only; 0.0.0.0 = whole network")
+    parser.add_argument("--allow-origin", action="append", default=[], metavar="URL",
+                        help="extra page origin allowed to connect, e.g. http://192.168.1.20:8000")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", default="~/.local/share/granboard/stats.db", help="match history (SQLite)")
     args = parser.parse_args()
 
-    global board_connected, db
+    global board_connected, db, allow_inject
     db = stats.open_db(args.db)
     if args.simulate:
         board_connected = True  # pretend board present so UI shows connected
+        allow_inject = True
 
-    async with websockets.serve(ws_handler, args.host, args.port):
+    async with serve(args.host, args.port, args.allow_origin):
         print(f"[bridge] WebSocket on ws://{args.host}:{args.port}", flush=True)
         await (stdin_loop() if args.simulate else ble_loop())
 

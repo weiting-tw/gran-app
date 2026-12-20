@@ -9,6 +9,7 @@ from pathlib import Path
 
 MAX_PLAYERS = 8
 MAX_HISTORY = 1000
+MAX_STORED = 20_000  # oldest matches beyond this are dropped so the SD card can't fill up
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS matches (
@@ -68,15 +69,21 @@ def clean_record(rec):
 
 
 def save_match(conn: sqlite3.Connection, rec) -> str | None:
-    """Store (or replace by id) a match. Returns its id, or None if rejected."""
+    """Store a match once; a resend with the same id keeps the first copy (so a
+    client can't rewrite past results). Returns its id, or None if rejected."""
     clean = clean_record(rec)
     if clean is None:
         return None
     with conn:
         conn.execute(
-            "INSERT OR REPLACE INTO matches (id, game, board, played_at, record) VALUES (?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO matches (id, game, board, played_at, record) VALUES (?, ?, ?, ?, ?)",
             (clean["id"], clean["game"], clean["board"], clean["playedAt"],
              json.dumps(clean, ensure_ascii=False)),
+        )
+        conn.execute(
+            "DELETE FROM matches WHERE id IN "
+            "(SELECT id FROM matches ORDER BY played_at DESC LIMIT -1 OFFSET ?)",
+            (MAX_STORED,),
         )
     return clean["id"]
 
