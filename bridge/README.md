@@ -63,6 +63,17 @@ python3 bridge.py            # 掃描連接鏢板，斷線自動重連
 
 注意：BLE 同時只能連一個裝置，官方 App 連著鏢板時 Pi 連不上，先關 App。
 
+連線行為：
+
+- 預設連第一台廣播 GranBoard 服務的鏢板。連上後 log 會印出它的位址，例如
+  `connected to AA:BB:CC:DD:EE:FF ... use --address AA:BB:CC:DD:EE:FF`。附近有別台 GranBoard 時，
+  用 `python3 bridge.py --address AA:BB:CC:DD:EE:FF` 綁定這一台（systemd 就加在 unit 的 `ExecStart` 後面）。
+- 連線＋訂閱整段 15 秒逾時：BlueZ 卡住時會寫 log 並重試，不會默默停著。斷線由 bleak 的
+  `disconnected_callback` 通知，立刻廣播 `{"type":"board","connected":false}` 並重連。
+- 廣播走單一佇列依序送出，每個客戶端每則 2 秒內送不出去就斷開它，一個不讀訊息的客戶端不會拖慢其他人。
+- 對照表沒有的訊號（`unknown`）限速：每秒約 1 則（瞬間 5 則），多的只計數，下一則 log 會附「+N more suppressed」。
+- 命中沒有去抖（debounce），等 #6 實機量測彈跳時間再決定。
+
 ## 模擬模式（無鏢板）
 
 ```bash

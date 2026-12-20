@@ -28,11 +28,13 @@ and the connection stays open, so later valid records still sync.
 
 Usage:
   python3 bridge.py                 # real board, auto-reconnect
+  python3 bridge.py --address AA:BB:CC:DD:EE:FF   # only this board (address is logged on connect)
   python3 bridge.py --simulate      # no board; stdin lines like T20 / BULL /
                                     # DBULL / D16 / 5 / RESET inject hits
 """
 import argparse
 import asyncio
+import contextlib
 import json
 import re
 import sys
@@ -59,6 +61,20 @@ RATE_BURST = 600
 RATE_PER_SEC = 20.0
 DEFAULT_ORIGINS = ("http://localhost:8000", "http://127.0.0.1:8000")
 
+# BLE: BlueZ can hang in connect/subscribe without ever failing, so the whole
+# step has a deadline; then the loop retries (and logs) instead of sitting there.
+CONNECT_TIMEOUT = 15.0
+DISCONNECT_TIMEOUT = 5.0
+SCAN_TIMEOUT = 20.0
+RETRY_DELAY = 5.0
+# Broadcasts: one queue, one sender, so hits reach every client in order and a
+# client that stops reading is dropped instead of piling up tasks.
+SEND_TIMEOUT = 2.0
+OUTBOX_SIZE = 1000
+# Unmapped BLE signals: at most a few per second are logged/broadcast.
+UNKNOWN_BURST = 5
+UNKNOWN_PER_SEC = 1.0
+
 
 def allowed_origins(extra) -> list:
     """Kiosk page origins, plus any the user adds; None = non-browser clients (no Origin header)."""
@@ -69,11 +85,37 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-async def broadcast(event: dict) -> None:
-    if not clients:
+_outbox: asyncio.Queue | None = None  # created by serve(), drained by broadcaster()
+
+
+def broadcast(event: dict) -> None:
+    """Queue an event for every connected client; returns at once (safe from BLE callbacks)."""
+    if _outbox is None or not clients:
         return
-    msg = json.dumps(event)
-    await asyncio.gather(*(c.send(msg) for c in list(clients)), return_exceptions=True)
+    try:
+        _outbox.put_nowait(json.dumps(event))
+    except asyncio.QueueFull:
+        print("[bridge] broadcast queue full, event dropped", flush=True)
+
+
+async def _send_or_drop(ws, msg: str) -> None:
+    try:
+        await asyncio.wait_for(ws.send(msg), SEND_TIMEOUT)
+    except websockets.ConnectionClosed:
+        clients.discard(ws)
+    except Exception as exc:  # TimeoutError: the client stopped reading
+        clients.discard(ws)
+        print(f"[bridge] dropping client {getattr(ws, 'remote_address', '?')}: {exc!r}", flush=True)
+        spawn(ws.close(1008, "too slow"))
+
+
+async def broadcaster() -> None:
+    """The single sender: one event at a time, to all clients at once, each with a deadline."""
+    while True:
+        msg = await _outbox.get()
+        targets = list(clients)
+        if targets:
+            await asyncio.gather(*(_send_or_drop(ws, msg) for ws in targets))
 
 
 def segment_event(seg: tuple, raw: str = "") -> dict:
@@ -197,7 +239,7 @@ async def handle_message(ws, raw, limiter: RateLimiter) -> None:
         return
     seg = inject_segment(msg) if allow_inject else None
     if seg:
-        await broadcast(segment_event(seg, raw="inject"))
+        broadcast(segment_event(seg, raw="inject"))
         return
     reply = await asyncio.to_thread(_db_request, msg)
     if reply is not None:
@@ -236,54 +278,99 @@ def spawn(coro) -> None:
     task.add_done_callback(_background.discard)
 
 
-async def ble_loop() -> None:
+def notify_handler(unknown_limiter: RateLimiter):
+    """BLE notification callback: map the raw bytes to a hit and queue it."""
+    suppressed = 0
+
+    def on_notify(_char, data: bytearray) -> None:
+        nonlocal suppressed
+        raw = "-".join(str(b) for b in data)
+        seg = SEGMENT_MAPPING.get(raw)
+        if seg is None:
+            if not unknown_limiter.allow():
+                suppressed += 1
+                return
+            more = f" (+{suppressed} more suppressed)" if suppressed else ""
+            suppressed = 0
+            print(f"[bridge] unknown signal: {raw}{more}", flush=True)
+            broadcast({"type": "unknown", "raw": raw, "ts": now_ms()})
+            return
+        event = segment_event(seg, raw=raw)
+        print(f"[bridge] {event['shortName']} ({raw})", flush=True)
+        broadcast(event)
+
+    return on_notify
+
+
+def board_filter(address: str | None):
+    """Scanner filter: advertises the GranBoard service (and is the one board asked for)."""
+    want = address.lower() if address else None
+
+    def match(device, adv) -> bool:
+        if SERVICE_UUID not in [u.lower() for u in (adv.service_uuids or [])]:
+            return False
+        return want is None or (device.address or "").lower() == want
+
+    return match
+
+
+async def _subscribe(client, on_notify):
+    await client.connect()
+    service = client.services.get_service(SERVICE_UUID)
+    if service is None:
+        raise RuntimeError("GranBoard service not found on device")
+    notify_char = next((c for c in service.characteristics if "notify" in c.properties), None)
+    if notify_char is None:
+        raise RuntimeError("no notify characteristic")
+    await client.start_notify(notify_char, on_notify)
+    return notify_char
+
+
+async def board_session(scanner_cls, client_cls, address: str | None, on_notify) -> bool:
+    """Find, connect, listen until the board drops. False if no board was found."""
+    global board_connected
+    print("[bridge] scanning for GranBoard" + (f" {address}" if address else "") + "...", flush=True)
+    device = await scanner_cls.find_device_by_filter(board_filter(address), timeout=SCAN_TIMEOUT)
+    if device is None:
+        return False
+    print(f"[bridge] connecting to {device.address} ({device.name})", flush=True)
+    loop = asyncio.get_running_loop()
+    dropped = asyncio.Event()
+    client = client_cls(device, disconnected_callback=lambda _c: loop.call_soon_threadsafe(dropped.set))
+    try:
+        try:
+            notify_char = await asyncio.wait_for(_subscribe(client, on_notify), CONNECT_TIMEOUT)
+        except TimeoutError:
+            raise TimeoutError(f"connect/subscribe took over {CONNECT_TIMEOUT:g}s") from None
+        board_connected = True
+        broadcast({"type": "board", "connected": True})
+        print(f"[bridge] connected to {device.address} ({device.name}), listening on "
+              f"{notify_char.uuid}; use --address {device.address} to always pick this board", flush=True)
+        await dropped.wait()
+        print(f"[bridge] {device.address} disconnected", flush=True)
+        return True
+    finally:
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(client.disconnect(), DISCONNECT_TIMEOUT)
+
+
+async def ble_loop(address: str | None = None) -> None:
     """Scan/connect/subscribe forever, reconnecting on drop."""
     global board_connected
     from bleak import BleakClient, BleakScanner  # imported lazily for --simulate
 
-    def on_notify(_char, data: bytearray) -> None:
-        raw = "-".join(str(b) for b in data)
-        seg = SEGMENT_MAPPING.get(raw)
-        if seg is None:
-            print(f"[bridge] unknown signal: {raw}", flush=True)
-            spawn(broadcast({"type": "unknown", "raw": raw, "ts": now_ms()}))
-            return
-        event = segment_event(seg, raw=raw)
-        print(f"[bridge] {event['shortName']} ({raw})", flush=True)
-        spawn(broadcast(event))
-
+    on_notify = notify_handler(RateLimiter(UNKNOWN_BURST, UNKNOWN_PER_SEC))
     while True:
         try:
-            print("[bridge] scanning for GranBoard...", flush=True)
-            device = await BleakScanner.find_device_by_filter(
-                lambda d, ad: SERVICE_UUID in [u.lower() for u in (ad.service_uuids or [])],
-                timeout=20.0,
-            )
-            if device is None:
-                print("[bridge] board not found, retry in 5s", flush=True)
-                await asyncio.sleep(5)
+            if not await board_session(BleakScanner, BleakClient, address, on_notify):
+                print(f"[bridge] board not found, retry in {RETRY_DELAY:g}s", flush=True)
+                await asyncio.sleep(RETRY_DELAY)
                 continue
-            print(f"[bridge] connecting to {device.address} ({device.name})", flush=True)
-            async with BleakClient(device) as client:
-                service = client.services.get_service(SERVICE_UUID)
-                if service is None:
-                    raise RuntimeError("GranBoard service not found on device")
-                notify_char = next(
-                    (c for c in service.characteristics if "notify" in c.properties), None)
-                if notify_char is None:
-                    raise RuntimeError("no notify characteristic")
-                await client.start_notify(notify_char, on_notify)
-                board_connected = True
-                await broadcast({"type": "board", "connected": True})
-                print("[bridge] connected, listening", flush=True)
-                while client.is_connected:
-                    await asyncio.sleep(1)
-            print("[bridge] disconnected", flush=True)
         except Exception as exc:  # keep the kiosk alive no matter what BLE does
-            print(f"[bridge] BLE error: {exc!r}, retry in 5s", flush=True)
+            print(f"[bridge] BLE error: {exc!r}, retry in {RETRY_DELAY:g}s", flush=True)
         board_connected = False
-        await broadcast({"type": "board", "connected": False})
-        await asyncio.sleep(5)
+        broadcast({"type": "board", "connected": False})
+        await asyncio.sleep(RETRY_DELAY)
 
 
 async def stdin_loop() -> None:
@@ -295,15 +382,26 @@ async def stdin_loop() -> None:
             return
         seg = parse_short_name(line)
         if seg:
-            await broadcast(segment_event(seg, raw="stdin"))
+            broadcast(segment_event(seg, raw="stdin"))
         elif line.strip():
             print(f"[bridge] cannot parse: {line.strip()!r}", flush=True)
 
 
-def serve(host: str, port: int, extra_origins=()):
-    """WebSocket server with the origin allowlist and message size cap applied."""
-    return websockets.serve(ws_handler, host, port,
-                            origins=allowed_origins(extra_origins), max_size=MAX_MESSAGE_BYTES)
+@contextlib.asynccontextmanager
+async def serve(host: str, port: int, extra_origins=()):
+    """WebSocket server (origin allowlist, message size cap) plus its broadcast sender."""
+    global _outbox
+    _outbox = asyncio.Queue(OUTBOX_SIZE)
+    sender = asyncio.ensure_future(broadcaster())
+    try:
+        async with websockets.serve(ws_handler, host, port, origins=allowed_origins(extra_origins),
+                                    max_size=MAX_MESSAGE_BYTES) as server:
+            yield server
+    finally:
+        sender.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sender
+        _outbox = None
 
 
 async def main() -> None:
@@ -314,6 +412,8 @@ async def main() -> None:
     parser.add_argument("--allow-origin", action="append", default=[], metavar="URL",
                         help="extra page origin allowed to connect, e.g. http://192.168.1.20:8000")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--address", metavar="MAC",
+                        help="only connect to the board with this BLE address (logged on connect)")
     parser.add_argument("--db", default="~/.local/share/granboard/stats.db", help="match history (SQLite)")
     args = parser.parse_args()
 
@@ -328,7 +428,7 @@ async def main() -> None:
 
     async with serve(args.host, args.port, args.allow_origin):
         print(f"[bridge] WebSocket on ws://{args.host}:{args.port}", flush=True)
-        await (stdin_loop() if args.simulate else ble_loop())
+        await (stdin_loop() if args.simulate else ble_loop(args.address))
 
 
 if __name__ == "__main__":
