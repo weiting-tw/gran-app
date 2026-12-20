@@ -22,6 +22,7 @@ and only accepts browser connections from the kiosk page's origin. Use
 Match history (SQLite, see stats.py):
   {"type":"saveMatch","match":{...}}  -> {"type":"matchSaved","id":"..."}
   {"type":"history"}                  -> {"type":"history","records":[...]}
+  {"type":"ping"}                     -> {"type":"pong"}   page heartbeat
 A message that can't be handled (bad record, binary frame, unparsable or too
 deeply nested JSON, rate limit hit) gets {"type":"matchRejected","reason":...}
 and the connection stays open, so later valid records still sync.
@@ -236,6 +237,9 @@ async def handle_message(ws, raw, limiter: RateLimiter) -> None:
         msg = json.loads(raw)
     except (ValueError, RecursionError):  # RecursionError: deeply nested [[[[...]]]]
         await ws.send(encode(rejected("badJson")))
+        return
+    if isinstance(msg, dict) and msg.get("type") == "ping":  # page heartbeat: proves the link is alive
+        await ws.send(encode({"type": "pong"}))
         return
     seg = inject_segment(msg) if allow_inject else None
     if seg:

@@ -145,7 +145,7 @@ function leaveGame() {
   $('#picker').hidden = true;
   clearTimeout(resultTimer);
   clearGame(store);
-  setFrozen(false);
+  updateFreeze();
   renderResumeBar();
   if (inQueue && queue) return openQueueScreen();
   show('menu');
@@ -175,11 +175,14 @@ renderResumeBar();
 
 // ---------- early change player needs a second press (防誤觸換人鍵)
 const CHANGE_CONFIRM_MS = 3000;
+const CHANGE_CONFIRM_MIN_MS = 400; // a double tap is one press, not a confirmation
 let pendingChangeUntil = 0;
 let pendingChangeTimer = null;
 function requestChangePlayer() {
   if (!state) return;
   const early = state.phase === 'aiming' && state.darts.length < 3;
+  if (early && Date.now() <= pendingChangeUntil
+    && Date.now() < pendingChangeUntil - CHANGE_CONFIRM_MS + CHANGE_CONFIRM_MIN_MS) return;
   if (early && Date.now() > pendingChangeUntil) {
     pendingChangeUntil = Date.now() + CHANGE_CONFIRM_MS;
     clearTimeout(pendingChangeTimer);
@@ -191,6 +194,8 @@ function requestChangePlayer() {
 }
 
 // ---------- engine dispatch + effects
+const TICK_SAVE_MS = 5000;
+let lastSavedAt = 0;
 function dispatch(event) {
   if (!state) return;
   // the game is over: a stray dart or RESET on the result screen must not touch it
@@ -200,7 +205,13 @@ function dispatch(event) {
   state = result.state;
   if (state === prev) return; // ignored event: nothing to save or redraw
   if (event.kind !== 'tick') pendingChangeUntil = 0;
-  saveGame(store, state);
+  // a countdown second is saved at most every few seconds (SD card wear on the Pi);
+  // anything a player did is saved at once
+  const now = Date.now();
+  if (event.kind !== 'tick' || now - lastSavedAt >= TICK_SAVE_MS || state.phase !== prev.phase) {
+    saveGame(store, state);
+    lastSavedAt = now;
+  }
   for (const fx of result.effects) {
     if (fx.kind === 'sound' && SOUNDS[fx.id]) SOUNDS[fx.id]();
     if (fx.kind === 'announce') announce(fx.text);
@@ -245,23 +256,7 @@ function render() {
   renderQueueStrip();
   renderBanner();
 
-  const box = $('#players');
-  box.innerHTML = '';
-  state.players.forEach((p, i) => {
-    const isCurrent = i === state.current && state.phase !== 'gameEnd';
-    const div = document.createElement('div');
-    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '');
-    div.style.setProperty('--pc', p.color);
-    const meter = view.meter
-      ? `<div class="meter"><div class="meter-fill" style="transform:scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})"></div></div>`
-      : '';
-    const badge = view.badge ? view.badge(p, state) : '';
-    div.innerHTML = `<div class="pname">${escapeHtml(p.name)}${badge ? ' <span class="badge">' + escapeHtml(badge) + '</span>' : ''}</div>
-      ${meter}
-      <div class="pscore">${escapeHtml(String(view.score(p, state)))}</div>
-      <div class="psub">${escapeHtml(p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent))}</div>`;
-    box.appendChild(div);
-  });
+  renderPlayers(view);
 
   const darts = $('#darts');
   darts.innerHTML = '';
@@ -289,7 +284,40 @@ function render() {
   }
   renderTable(view);
   renderPicker(view);
+  updateFreeze();
   $('#btn-change').textContent = state.phase === 'turnEnd' ? '下一位 ▶' : pendingChange ? '確認換人 ▶' : '換人 ▶';
+}
+
+// Player cards are built once per game and then only updated, so their CSS
+// transitions (current-player zoom, balloon meter) actually animate.
+function renderPlayers(view) {
+  const box = $('#players');
+  const key = state.players.map((p) => p.id).join(',') + (view.meter ? ':m' : '');
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.innerHTML = '';
+    for (const p of state.players) {
+      const div = document.createElement('div');
+      div.className = 'player';
+      div.style.setProperty('--pc', p.color);
+      div.innerHTML = '<div class="pname"><span class="pn"></span><span class="badge"></span></div>'
+        + (view.meter ? '<div class="meter"><div class="meter-fill"></div></div>' : '')
+        + '<div class="pscore"></div><div class="psub"></div>';
+      box.appendChild(div);
+    }
+  }
+  state.players.forEach((p, i) => {
+    const div = /** @type {HTMLElement} */ (box.children[i]);
+    const isCurrent = i === state.current && state.phase !== 'gameEnd';
+    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '');
+    div.querySelector('.pn').textContent = p.name;
+    const badge = view.badge ? view.badge(p, state) : '';
+    div.querySelector('.badge').textContent = badge ? ' ' + badge : '';
+    const fill = div.querySelector('.meter-fill');
+    if (fill) fill.style.transform = `scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})`;
+    div.querySelector('.pscore').textContent = String(view.score(p, state));
+    div.querySelector('.psub').textContent = p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent);
+  });
 }
 
 function renderTable(view) {
@@ -307,7 +335,7 @@ function renderTable(view) {
 // ---------- countdown games: one tick per second while playing
 let paused = false;
 setInterval(() => {
-  if (!state || state.phase === 'gameEnd' || paused || !$('#freeze').hidden) return;
+  if (!state || state.phase === 'gameEnd' || paused || frozen()) return;
   if (document.visibilityState !== 'visible' || !getGame(state.config.game).onTick) return;
   dispatch({ kind: 'tick', ms: 1000 });
 }, 1000);
@@ -341,9 +369,11 @@ function renderPicker(view) {
   }
   picker.hidden = false;
   clearTimeout(pickerTimer);
-  pickerTimer = setTimeout(() => {
+  const autoPick = () => {
+    if (frozen()) { pickerTimer = setTimeout(autoPick, 1000); return; } // wait for the board
     if (state && state.phase === 'selectTarget') dispatch({ kind: 'selectTarget', playerId: st.auto(state) });
-  }, st.timeoutMs ?? 10_000);
+  };
+  pickerTimer = setTimeout(autoPick, st.timeoutMs ?? 10_000);
 }
 
 function renderResult() {
@@ -495,6 +525,7 @@ function renderQueueNext(winnerName) {
   $('#queue-next-text').textContent = `${rested} · 下一場：${a} vs ${b}`;
   let left = QUEUE_NEXT_SECONDS;
   const tick = () => {
+    if (frozen()) { queueCountdown = setTimeout(tick, 1000); return; }
     $('#queue-next-count').textContent = `${left} 秒後自動開始（可按「下一場」跳過）`;
     if (left-- <= 0) return startQueueMatch();
     queueCountdown = setTimeout(tick, 1000);
@@ -664,23 +695,41 @@ function buildSimBoard() {
 }
 buildSimBoard();
 
+// the on-screen board hides itself once a real board is connected (it would take
+// half the screen), unless someone switched it on or off by hand
 let simOn = true;
-$('#sim-toggle').addEventListener('click', () => {
-  simOn = !simOn;
-  $('#sim-panel').style.display = simOn ? '' : 'none';
+let simChosen = false;
+function setSim(on) {
+  simOn = on;
+  document.body.classList.toggle('sim-off', !simOn);
   $('#sim-toggle').textContent = '模擬鏢盤：' + (simOn ? '開' : '關');
-});
+}
+$('#sim-toggle').addEventListener('click', () => { simChosen = true; setSim(!simOn); });
 
 // ---------- board disconnect: freeze the game, scores are already saved
+let boardConnected = false;
 let boardEverConnected = false;
+let bridgeDown = false; // the Pi bridge itself is gone (not just the board)
 let freezeDismissed = false;
-function setFrozen(lost) {
+/** Re-checked on every render too, so a game started or resumed while disconnected freezes. */
+function updateFreeze() {
   // only freeze a game that was being played on a real board
-  const visible = lost && boardEverConnected && !freezeDismissed && state && state.phase !== 'gameEnd';
+  const lost = boardEverConnected && !boardConnected;
+  const visible = lost && !freezeDismissed && !!state && state.phase !== 'gameEnd'
+    && $('#screen-game').classList.contains('active');
   $('#freeze').hidden = !visible;
+  $('#freeze-title').textContent = bridgeDown ? '橋接程式斷線' : '鏢板斷線';
   if (!lost) freezeDismissed = false;
 }
-$('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; $('#freeze').hidden = true; });
+/** The game waits (no countdown, no auto picks) while the freeze screen is up. */
+const frozen = () => !$('#freeze').hidden;
+function setBoardConnected(connected) {
+  if (connected && !boardConnected && !simChosen) setSim(false);
+  boardConnected = connected;
+  if (connected) { boardEverConnected = true; bridgeDown = false; }
+  updateFreeze();
+}
+$('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; updateFreeze(); });
 
 // ---------- board connection: Pi bridge, Bluetooth straight from the browser, or sim only
 function isBoardSegment(section, segType) {
@@ -703,8 +752,7 @@ function setStatus(text, on) {
 
 function onBoardConnection(connected, label) {
   setStatus(connected ? label : '鏢板未連線', connected);
-  if (connected) boardEverConnected = true;
-  setFrozen(!connected);
+  setBoardConnected(connected);
   renderConnPanel();
 }
 
@@ -713,12 +761,29 @@ function onBoardHit(section, segType) {
   dispatch({ kind: 'hit', segment: makeSegment(section, segType) });
 }
 
+const PING_MS = 10_000;
+const SILENT_LIMIT_MS = 25_000; // no word from the bridge for this long: the link is dead
+let bridgeRetry = 0;
 function connectBridge(url, gen) {
   if (gen !== bridgeGen) return;
   const ws = new WebSocket(url);
   bridgeWs = ws;
-  ws.onopen = syncHistory;
+  let lastHeard = Date.now();
+  let heartbeat = null;
+  ws.onopen = () => {
+    bridgeRetry = 0;
+    bridgeDown = false;
+    lastHeard = Date.now();
+    if (!boardConnected) setStatus('橋接已連線，等待鏢板…', false);
+    heartbeat = setInterval(() => {
+      // a half-open socket never fires onclose by itself
+      if (Date.now() - lastHeard > SILENT_LIMIT_MS) return ws.close();
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
+    }, PING_MS);
+    syncHistory();
+  };
   ws.onmessage = (msg) => {
+    lastHeard = Date.now();
     let ev;
     try { ev = JSON.parse(msg.data); } catch { return; }
     onBridgeStats(ev);
@@ -727,16 +792,23 @@ function connectBridge(url, gen) {
     else if (ev.type === 'changePlayer') requestChangePlayer();
   };
   ws.onclose = () => {
+    clearInterval(heartbeat);
     if (gen !== bridgeGen) return;
     setStatus('橋接未連線（模擬鏢盤可用）', false);
-    setFrozen(true);
-    setTimeout(() => connectBridge(url, gen), 3000);
+    bridgeDown = true;
+    setBoardConnected(false);
+    const wait = Math.min(1000 * 2 ** bridgeRetry, 15_000);
+    bridgeRetry++;
+    setTimeout(() => connectBridge(url, gen), wait);
   };
   ws.onerror = () => ws.close();
 }
 
 function stopSources() {
   bridgeGen++;
+  bridgeRetry = 0;
+  bridgeDown = false;
+  boardConnected = false;
   if (bridgeWs) { const ws = bridgeWs; bridgeWs = null; ws.close(); }
   if (btBoard) { const b = btBoard; btBoard = null; b.disconnect(); }
 }

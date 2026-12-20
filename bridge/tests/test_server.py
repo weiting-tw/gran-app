@@ -182,3 +182,12 @@ def test_rate_limiter_refills():
     assert limiter.allow() and not limiter.allow()
     t[0] += 100
     assert limiter.allow() and limiter.allow() and not limiter.allow()  # capped at burst
+
+
+def test_ping_gets_a_pong_so_the_page_can_tell_the_link_is_alive():
+    async def check(uri):
+        async with websockets.connect(uri, origin="http://localhost:8000") as ws:
+            await _first_json(ws)  # board state
+            await ws.send(json.dumps({"type": "ping"}))
+            assert (await _first_json(ws)) == {"type": "pong"}
+    asyncio.run(_with_server(check))
