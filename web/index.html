@@ -186,8 +186,11 @@
     <div id="sim-board"></div>
   </div>
   <div class="actions game-actions">
-    <button id="btn-miss" class="big-btn">MISS 脫靶</button>
-    <button id="btn-undo" class="big-btn ghost">UNDO 修正</button>
+    <button id="btn-more" class="big-btn ghost more-btn" aria-expanded="false" aria-controls="more-actions" aria-label="更多操作：MISS、UNDO" title="MISS／UNDO">⋯</button>
+    <span id="more-actions" class="more-actions" hidden>
+      <button id="btn-miss" class="big-btn">MISS 脫靶</button>
+      <button id="btn-undo" class="big-btn ghost">UNDO 修正</button>
+    </span>
     <button id="btn-change" class="big-btn primary">換人 ▶</button>
   </div>
 </section>
