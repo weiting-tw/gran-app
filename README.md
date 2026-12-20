@@ -40,7 +40,10 @@ GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重�
                           ├─ web/engine/*.js      鏢區、checkout 提示、JSDoc 型別
                           ├─ web/games/*.js       每款遊戲一個 GameDefinition（規則 + 畫面字串）
                           ├─ web/engine.js        入口：匯出核心並註冊所有遊戲
-                          └─ web/app.js           畫面渲染 + 模擬鏢盤 + 音效
+                          ├─ web/session.js       進行中的一局存在 localStorage，重新整理可接續
+                          ├─ web/queue.js         排隊擂台（勝者續打、名人堂）
+                          ├─ web/stats.js         戰績與排行榜（本機 + 橋接 SQLite）
+                          └─ web/app.js           畫面渲染 + 模擬鏢盤 + 音效 + 連線
 tests/                   引擎單元測試（node --test）
 e2e/                     畫面煙霧測試（Playwright，模擬鏢盤）
 bridge/tests/            橋接測試（pytest）
@@ -48,8 +51,9 @@ bridge/tests/            橋接測試（pytest）
 
 - 引擎與 UI 分離：所有狀態轉換由事件驅動（hit / miss / undo / changePlayer / selectTarget / choice），
   Undo 以事件歷史 replay 重算，可跨回合。
-- 前端無框架、無 build step，720p 基準、大字、觸控大按鈕、
-  動畫只用 CSS transform/opacity，Pi 3B 可跑。型別用 JSDoc，CI 以 `tsc --checkJs` strict 檢查。
+- 前端無框架、無 build step，720p 基準、大字、觸控大按鈕，手機、平板、桌機也能用（RWD）；
+  動畫只用 CSS transform/opacity，Pi 3B 可跑。型別用 JSDoc，CI 以 `tsc --checkJs` strict 檢查
+  （引擎與測試全 strict；畫面層 `web/app.js` 與 e2e 用 `tsconfig.ui.json`，除了允許隱含 any 之外同樣 strict）。
 - 訊號對照表移植自 sobassy/gran-app（MIT）。
 
 ### 新增一款遊戲
@@ -103,27 +107,37 @@ pip install -r requirements.txt -r requirements-dev.txt
 ruff check . && pytest
 ```
 
-## Pi 3B 部署
+## Pi 3B 部署（重開機自動進 kiosk）
+
+以下假設 kiosk 使用者是 `pi`、repo 放在 `~/gran-app`（Raspberry Pi OS Bookworm 桌面版）。
+使用者或路徑不同時，先改 `bridge/granboard-bridge.service` 的 `User=` 與兩個 `/home/pi/gran-app` 路徑；
+`deploy/gran-web.service` 用 `%h`（家目錄），只要 repo 在 `~/gran-app` 就不用改。
 
 ```bash
-# 1. 橋接（詳見 bridge/README.md）
-sudo apt install -y python3-pip bluetooth bluez chromium-browser
-cd ~/gran-app/bridge
-pip3 install --break-system-packages -r requirements.txt
-sudo cp granboard-bridge.service /etc/systemd/system/
+# 0. 套件與程式
+sudo apt install -y git python3-pip bluetooth bluez chromium
+git clone https://github.com/weiting-tw/gran-app ~/gran-app
+cd ~/gran-app
+
+# 1. 橋接（系統服務，開機就跑；詳見 bridge/README.md）
+pip3 install --break-system-packages -r bridge/requirements.txt
+sudo cp bridge/granboard-bridge.service /etc/systemd/system/
 sudo systemctl enable --now granboard-bridge
 
-# 2. 靜態頁面（任一方式；範例用 python）
-cd ~/gran-app/web && python3 -m http.server 8000 --bind 127.0.0.1 &
+# 2. 靜態頁面（使用者服務，開機就跑）
+mkdir -p ~/.config/systemd/user && cp deploy/gran-web.service ~/.config/systemd/user/
+systemctl --user enable --now gran-web
+sudo loginctl enable-linger "$USER"
 
-# 3. Chromium kiosk
-chromium-browser --kiosk --noerrdialogs --disable-infobars \
-  --disable-session-crashed-bubble --autoplay-policy=no-user-gesture-required \
-  http://localhost:8000
+# 3. Chromium kiosk（登入桌面後自動全螢幕）
+mkdir -p ~/.config/autostart && cp deploy/gran-kiosk.desktop ~/.config/autostart/
+# 桌面要設成開機自動登入：sudo raspi-config → System Options → Boot / Auto Login
 ```
 
-開機自啟 kiosk 可放進 `~/.config/autostart/` 或 systemd user service；
-1GB RAM 建議關閉不必要服務、適度開啟 swap，畫面卡頓時降 720p。
+重開機後應該直接進遊戲主選單（這段要在乾淨的 Pi 上照做驗證，見 #7）。
+舊版映像檔的瀏覽器指令是 `chromium-browser`，改 `deploy/gran-kiosk.desktop` 的 `Exec=` 即可。
+1GB RAM 建議關閉不必要服務、適度開啟 swap。更新：`cd ~/gran-app && git pull`，
+橋接改了再 `sudo systemctl restart granboard-bridge`。
 
 ## 已知限制 / 風險
 
@@ -132,7 +146,8 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars \
   屆時依 log 重建對照表即可，前端與引擎不用改。
 - BLE 同時只能連一個裝置：官方 App 連著時 Pi 連不上。
 - 脫靶/彈鏢鏢板不回報，需觸控 Miss；誤判用 Undo 修正。
-- 尚未做：戰績保存/排行榜、LED 燈條、排隊模式、吹氣球（M3 之後）。
+- 尚未做：LED 燈條、CUSTOM 自訂規則、觀戰螢幕、命中去抖（等 #6 實測彈跳時間）、
+  結算與各款專屬動畫（#33）。
 
 ## 來源與授權
 
