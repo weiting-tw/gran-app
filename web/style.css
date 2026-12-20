@@ -118,6 +118,8 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 .big-btn:active { transform: scale(.95); }
 .big-btn.primary { background: #d32f2f; border-color: #ff8a80; }
 .big-btn.ghost { background: transparent; }
+/* in the sticky bottom bar a see-through button would show whatever scrolls under it */
+.screen .actions .big-btn.ghost { background: rgba(11, 16, 38, .92); }
 
 #game-top { width: 100%; display: flex; align-items: center; gap: 20px; }
 #round-label { font-size: 30px; font-weight: 700; color: var(--accent-gold); }
