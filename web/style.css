@@ -281,6 +281,11 @@ body.sim-off #sim-panel { display: none; }
 #screen-game.active { flex-direction: column; align-items: center; gap: 10px; padding-top: 14px; padding-bottom: 0; }
 #screen-game #sim-panel { flex: none; margin-top: 0; }
 .game-actions { justify-content: center; }
+/* MISS / UNDO are rarely needed (changing player early counts the rest as MISS): folded behind "⋯" */
+.more-actions { display: contents; }
+.more-actions[hidden] { display: none; }
+.game-actions .more-btn { min-width: 96px; font-size: 36px; line-height: 1; padding: 0 12px; }
+.game-actions #btn-change { min-width: 320px; }
 /* the on-screen board sits over the hero's board art: dim the art more while playing */
 #screen-game.active { background: rgba(11, 16, 38, .6); }
 @media (min-width: 901px) {
@@ -355,6 +360,8 @@ body.sim-off #sim-panel { display: none; }
   .actions { gap: 10px; width: 100%; }
   .big-btn { min-width: 0; height: 60px; font-size: 20px; border-radius: 14px; padding: 0 14px; }
   .actions .big-btn { flex: 1 1 120px; padding: 0 8px; }
+  .game-actions .more-btn { flex: 0 0 72px; min-width: 72px; font-size: 28px; }
+  .game-actions #btn-change { min-width: 0; flex: 3 1 160px; }
 
   #screen-game.active { flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; }
   #game-top { flex-wrap: wrap; gap: 8px; }

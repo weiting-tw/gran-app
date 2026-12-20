@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pressMiss, pressUndo } from './game-helpers.mjs';
 
 // Sim board paths per number (BOARD_ORDER, 20 first): double, outer single, triple, inner single.
 const T20 = 2;
@@ -60,7 +61,7 @@ test('301: deduct, checkout hint, undo restores', async ({ page }) => {
 
   await simHit(page, T20);
   await expect(remaining).toHaveText('61');
-  await page.click('#btn-undo');
+  await pressUndo(page);
   await expect(remaining).toHaveText('121');
 });
 
@@ -70,7 +71,7 @@ test('quitting right after the game ends does not crash', async ({ page }) => {
   await page.click('#rounds button[data-rounds="4"]');
   await page.click('#setup-start');
   for (let round = 1; round <= 4; round++) {
-    for (let i = 0; i < 3; i++) await page.click('#btn-miss');
+    for (let i = 0; i < 3; i++) await pressMiss(page);
     await page.click('#btn-change');
   }
   await page.click('#game-quit');
@@ -133,10 +134,10 @@ test('Queue King: register, play a bout, loser goes to the back of the line', as
 
   // Count Up 4 rounds: Amy hits T20 once, everyone else misses
   await simHit(page, T20);
-  for (let i = 0; i < 2; i++) await page.click('#btn-miss');
+  for (let i = 0; i < 2; i++) await pressMiss(page);
   await page.click('#btn-change');
   for (let i = 0; i < 7; i++) {
-    for (let d = 0; d < 3; d++) await page.click('#btn-miss');
+    for (let d = 0; d < 3; d++) await pressMiss(page);
     await page.click('#btn-change');
   }
   await expect(page.locator('#screen-result')).toHaveClass(/active/);
@@ -167,7 +168,7 @@ test('Random 3: banner shows three targets and marks the first throw', async ({ 
   await page.click('#setup-start');
   await expect(page.locator('#banner')).toContainText('目標：▶');
   await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 6'); // game default, not Count Up's 8
-  await page.click('#btn-miss');
+  await pressMiss(page);
   await expect(page.locator('#banner')).toContainText('✗');
 });
 
@@ -217,7 +218,7 @@ test('finished games land on the leaderboard (no bridge: local history)', async 
   for (let i = 0; i < 3; i++) await simHit(page, T20);
   await page.click('#btn-change');
   for (let round = 2; round <= 4; round++) {
-    for (let d = 0; d < 3; d++) await page.click('#btn-miss');
+    for (let d = 0; d < 3; d++) await pressMiss(page);
     await page.click('#btn-change');
   }
   await expect(page.locator('#screen-result')).toHaveClass(/active/);

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pressMiss } from './game-helpers.mjs';
 
 // Every screen has to fit phones (both ways up), tablets, desktops and the Pi kiosk:
 // nothing cut off sideways, and the game's main buttons always on screen.
@@ -85,9 +86,16 @@ for (const size of SIZES) {
       await page.click('#setup-start');
       await expect(page.locator('#screen-game')).toHaveClass(/active/);
       expect(await sticksOut(page), 'game').toEqual([]);
-      for (const id of ['#btn-miss', '#btn-undo', '#btn-change']) {
+      // MISS / UNDO are folded behind "⋯"; 換人 is the main button
+      await expect(page.locator('#btn-miss')).toBeHidden();
+      for (const id of ['#btn-more', '#btn-change']) {
         await expect(page.locator(id), `${id} without scrolling`).toBeInViewport();
       }
+      await page.click('#btn-more');
+      for (const id of ['#btn-miss', '#btn-undo', '#btn-more', '#btn-change']) {
+        await expect(page.locator(id), `${id} unfolded, without scrolling`).toBeInViewport();
+      }
+      expect(await sticksOut(page), 'game with MISS / UNDO unfolded').toEqual([]);
       if (size.width <= 520) expect(await smallTargets(page), 'game buttons at least 44px').toEqual([]);
       await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-game.png` });
 
@@ -118,7 +126,7 @@ for (const size of SIZES) {
       expect(await sticksOut(page), '6 player cards').toEqual([]);
       // every turn: three misses, then next player (6 players x 4 rounds, plus the all-tied extra round)
       for (let i = 0; i < 6 * 5 && !(await page.locator('#screen-result').evaluate((el) => el.classList.contains('active'))); i++) {
-        for (let d = 0; d < 3; d++) await page.click('#btn-miss');
+        for (let d = 0; d < 3; d++) await pressMiss(page);
         await page.click('#btn-change');
       }
       await expect(page.locator('#screen-result')).toHaveClass(/active/);

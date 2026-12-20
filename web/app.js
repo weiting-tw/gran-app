@@ -19,6 +19,18 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board'];
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
+  if (name !== 'game') setMoreOpen(false);
+}
+
+/** MISS / UNDO live behind the "⋯" button on the game screen. @param {boolean} open */
+function setMoreOpen(open) {
+  const more = /** @type {HTMLElement | null} */ (document.querySelector('#more-actions'));
+  const btn = document.querySelector('#btn-more');
+  if (!more || !btn) return;
+  more.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? '✕' : '⋯';
+  btn.setAttribute('aria-label', open ? '收合 MISS、UNDO' : '更多操作：MISS、UNDO');
 }
 
 // ---------- sound (WebAudio beeps, no assets needed)
@@ -675,6 +687,7 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+$('#btn-more').addEventListener('click', () => setMoreOpen($('#more-actions').hidden));
 $('#btn-miss').addEventListener('click', () => dispatch({ kind: 'miss' }));
 $('#btn-undo').addEventListener('click', () => dispatch({ kind: 'undo' }));
 $('#btn-change').addEventListener('click', requestChangePlayer);

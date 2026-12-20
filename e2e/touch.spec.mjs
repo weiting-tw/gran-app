@@ -19,6 +19,16 @@ test('touch: taps start a game, the bull scores, a quick double tap does not ski
   await page.waitForTimeout(450);
   await page.tap('#btn-change'); // a real second press: misses fill in, turn ends
   await expect(page.locator('.dart.filled')).toHaveCount(3);
+  await expect(page.locator('.dart.miss')).toHaveCount(2);
+
+  // MISS / UNDO are folded behind "⋯"; one UNDO takes back the change and its two misses
+  await expect(page.locator('#btn-undo')).toBeHidden();
+  await page.tap('#btn-more');
+  await page.tap('#btn-undo');
+  await expect(page.locator('.dart.filled')).toHaveCount(1);
+  await expect(page.locator('#players .pscore').first()).toHaveText('50');
+  await page.tap('#btn-more');
+  await expect(page.locator('#btn-undo')).toBeHidden();
 });
 
 test('bridge: board hits score; losing the board or the bridge freezes the game until it is back', async ({ page }) => {
