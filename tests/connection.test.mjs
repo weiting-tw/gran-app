@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked, defaultBridgeUrl,
 } from '../web/board/connection.js';
-import { SEGMENT_MAP, decodeGranboard } from '../web/board/granboard.js';
+import { SEGMENT_MAP, decodeGranboard, describeSignal, ALL_SEGMENT_KEYS } from '../web/board/granboard.js';
 
 /** @param {Record<string, string>} [init] */
 function memStore(init = {}) {
@@ -66,8 +66,9 @@ test('Bluetooth signal table matches the Python bridge table exactly', () => {
   const py = readFileSync(new URL('../bridge/segments.py', import.meta.url), 'utf8');
   /** @type {Record<string, unknown>} */
   const fromPy = {};
-  for (const m of py.matchAll(/"([\d-]+)": \('\w+', (\d+), '(\w+)'/g)) {
-    fromPy[m[1]] = m[3] === 'reset' ? 'reset' : [Number(m[2]), m[3]];
+  for (const m of py.matchAll(/"([\d-]+)": \('(\w+)', (\d+), '(\w+)'/g)) {
+    const ring = m[2].startsWith('INNER_') ? 'inner' : m[2].startsWith('OUTER_') ? 'outer' : null;
+    fromPy[m[1]] = m[4] === 'reset' ? 'reset' : ring ? [Number(m[3]), m[4], ring] : [Number(m[3]), m[4]];
   }
   assert.equal(Object.keys(fromPy).length, 83);
   assert.deepEqual(SEGMENT_MAP, fromPy);
@@ -80,4 +81,21 @@ test('decodeGranboard turns notify bytes into hits and the RESET key', () => {
   assert.deepEqual(decodeGranboard(bytes('BTN@')), { kind: 'reset' });
   assert.equal(decodeGranboard(bytes('9.9@')), null);
   assert.equal(decodeGranboard([]), null);
+});
+
+test('board test screen: every signal is named, inner and outer singles apart, unknown ones keep their raw value', () => {
+  assert.equal(ALL_SEGMENT_KEYS.length, 82, '20 numbers x 4 areas + BULL + DBULL');
+  assert.equal(new Set(ALL_SEGMENT_KEYS).size, 82, 'every area has its own key');
+  assert.deepEqual(describeSignal('51-46-52-64'), { raw: '51-46-52-64', kind: 'hit', label: '三倍 20（T20）', key: '20-triple' });
+  assert.equal(describeSignal('50-46-51-64').label, '內圈單倍 1');
+  assert.equal(describeSignal('50-46-53-64').label, '外圈單倍 1');
+  assert.notEqual(describeSignal('50-46-51-64').key, describeSignal('50-46-53-64').key);
+  assert.equal(describeSignal('52-46-48-64').label, 'DBULL（50）');
+  assert.equal(describeSignal('66-84-78-64').kind, 'reset');
+  assert.deepEqual(describeSignal('9-9-9-9'), { raw: '9-9-9-9', kind: 'unknown', label: '不認識的訊號', key: null });
+  assert.equal(describeSignal('__proto__').kind, 'unknown');
+  // a hit the Pi bridge decoded but this page has no raw for: shown, but only if it is a real area
+  assert.equal(describeSignal('', { section: 5, segType: 'double' }).label, '雙倍 5（D5）');
+  assert.equal(describeSignal('', { section: 5, segType: '"]x' }).kind, 'unknown');
+  assert.equal(describeSignal('', { section: 30, segType: 'single' }).kind, 'unknown');
 });
