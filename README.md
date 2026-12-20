@@ -25,6 +25,7 @@
 - 指定橋接位址：網址加 `?bridge=ws://192.168.1.20:8765`，或在連線設定裡填。
   從別台裝置連 Pi 的橋接時，橋接預設只接受 Pi 本機的 kiosk，要在 Pi 上用
   `python3 bridge/bridge.py --host 0.0.0.0 --allow-origin <網頁網址的 origin>` 啟動。
+  Origin 白名單不是認證，這樣開之後同網路的程式都連得進來，只在自家網路用（見 `bridge/README.md`）。
 - 鏢板同時只能連一台裝置：用藍牙直連前，先停掉 Pi 上的橋接或關掉其他連著的 App。
 
 ## 架構

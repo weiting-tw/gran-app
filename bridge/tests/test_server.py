@@ -67,3 +67,118 @@ def test_oversized_messages_close_the_connection():
             with pytest.raises(websockets.ConnectionClosed):
                 await asyncio.wait_for(ws.recv(), 2)
     asyncio.run(_with_server(check))
+
+
+def _match(i, **over):
+    rec = {"id": f"m-{i}", "game": "countup", "board": "countup-8", "title": "Count Up",
+           "playedAt": 1_790_000_000_000 + i,
+           "players": [{"name": "A", "rank": 1, "won": True, "score": 300, "label": "300"}]}
+    rec.update(over)
+    return rec
+
+
+def _strict(text):
+    def no_constants(name):
+        raise ValueError(name)
+    return json.loads(text, parse_constant=no_constants)
+
+
+async def _save_then_history(ws, i):
+    """A valid record still syncs: it's acked and history comes back as strict JSON."""
+    await ws.send(json.dumps({"type": "saveMatch", "match": _match(i)}))
+    assert await _first_json(ws) == {"type": "matchSaved", "id": f"m-{i}"}
+    await ws.send(json.dumps({"type": "history"}))
+    history = _strict(await asyncio.wait_for(ws.recv(), 2))
+    assert f"m-{i}" in [r["id"] for r in history["records"]]
+
+
+def _save_raw(**over):
+    return json.dumps({"type": "saveMatch", "match": _match(0, **over)})  # json.dumps writes NaN as-is
+
+
+POISON = {
+    "huge playedAt": _save_raw(playedAt=10**30),
+    "negative playedAt": _save_raw(playedAt=-5),
+    "far-future playedAt": _save_raw(playedAt=4_000_000_000_000),
+    "NaN score": _save_raw(players=[{"name": "A", "score": float("nan")}]),
+    "Infinity score": _save_raw(players=[{"name": "A", "score": float("inf")}]),
+    "nested JSON": "[" * 30000 + "]" * 30000,
+    "binary": b'{"type":"history"}',
+    "not JSON": "{oops",
+}
+
+
+@pytest.mark.parametrize("name", list(POISON))
+def test_malicious_input_is_rejected_without_disconnecting(name):
+    async def check(uri):
+        async with websockets.connect(uri) as ws:
+            await _first_json(ws)
+            await ws.send(POISON[name])
+            reply = await _first_json(ws)
+            assert reply["type"] == "matchRejected" and reply["reason"]
+            await _save_then_history(ws, 1)  # same connection still works
+            await _save_then_history(ws, 2)
+    asyncio.run(_with_server(check))
+
+
+def test_poison_in_a_backlog_does_not_block_the_rest():
+    """The page resends every unsynced match on reconnect; one bad one must not stop the others."""
+    async def check(uri):
+        async with websockets.connect(uri) as ws:
+            await _first_json(ws)
+            for raw in [json.dumps({"type": "saveMatch", "match": _match(1)}), POISON["huge playedAt"],
+                        POISON["NaN score"], json.dumps({"type": "saveMatch", "match": _match(2)})]:
+                await ws.send(raw)
+            replies = [await _first_json(ws) for _ in range(4)]
+            assert [r["type"] for r in replies] == ["matchSaved", "matchRejected", "matchRejected",
+                                                    "matchSaved"]
+            assert replies[1]["id"] == "m-0"
+            await _save_then_history(ws, 3)
+    asyncio.run(_with_server(check))
+
+
+def test_unexpected_error_answers_and_keeps_the_connection(monkeypatch):
+    calls = []
+
+    def boom(msg, conn):
+        calls.append(msg)
+        if len(calls) == 1:
+            raise RuntimeError("disk on fire")
+        return real(msg, conn)
+
+    real = bridge.handle_request
+    monkeypatch.setattr(bridge, "handle_request", boom)
+
+    async def check(uri):
+        async with websockets.connect(uri) as ws:
+            await _first_json(ws)
+            await ws.send(json.dumps({"type": "history"}))
+            assert await _first_json(ws) == {"type": "matchRejected", "reason": "error"}
+            await _save_then_history(ws, 1)
+    asyncio.run(_with_server(check))
+
+
+def test_rate_limit_rejects_floods_but_keeps_the_connection(monkeypatch):
+    monkeypatch.setattr(bridge, "RATE_BURST", 3)
+    monkeypatch.setattr(bridge, "RATE_PER_SEC", 0.0001)
+
+    async def check(uri):
+        async with websockets.connect(uri) as ws:
+            await _first_json(ws)
+            for i in range(5):
+                await ws.send(json.dumps({"type": "saveMatch", "match": _match(i)}))
+            replies = [await _first_json(ws) for _ in range(5)]
+            assert [r["type"] for r in replies[:3]] == ["matchSaved"] * 3
+            assert replies[3] == replies[4] == {"type": "matchRejected", "reason": "rateLimited"}
+            await ws.ping()  # still connected
+    asyncio.run(_with_server(check))
+
+
+def test_rate_limiter_refills():
+    t = [0.0]
+    limiter = bridge.RateLimiter(2, 1.0, clock=lambda: t[0])
+    assert limiter.allow() and limiter.allow() and not limiter.allow()
+    t[0] += 1.0
+    assert limiter.allow() and not limiter.allow()
+    t[0] += 100
+    assert limiter.allow() and limiter.allow() and not limiter.allow()  # capped at burst

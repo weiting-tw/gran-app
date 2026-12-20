@@ -22,6 +22,9 @@ and only accepts browser connections from the kiosk page's origin. Use
 Match history (SQLite, see stats.py):
   {"type":"saveMatch","match":{...}}  -> {"type":"matchSaved","id":"..."}
   {"type":"history"}                  -> {"type":"history","records":[...]}
+A message that can't be handled (bad record, binary frame, unparsable or too
+deeply nested JSON, rate limit hit) gets {"type":"matchRejected","reason":...}
+and the connection stays open, so later valid records still sync.
 
 Usage:
   python3 bridge.py                 # real board, auto-reconnect
@@ -33,6 +36,7 @@ import asyncio
 import json
 import re
 import sys
+import threading
 import time
 
 import websockets
@@ -49,6 +53,10 @@ allow_inject = False  # only in --simulate
 
 MAX_CLIENTS = 16
 MAX_MESSAGE_BYTES = 64 * 1024
+# Per-connection token bucket. The burst covers a kiosk resending its whole
+# unsynced local backlog (web/stats.js keeps up to 500 matches) on reconnect.
+RATE_BURST = 600
+RATE_PER_SEC = 20.0
 DEFAULT_ORIGINS = ("http://localhost:8000", "http://127.0.0.1:8000")
 
 
@@ -127,10 +135,73 @@ def handle_request(msg, conn):
         return None
     if msg.get("type") == "saveMatch":
         saved = stats.save_match(conn, msg.get("match"))
-        return {"type": "matchSaved", "id": saved} if saved else {"type": "matchRejected"}
+        return {"type": "matchSaved", "id": saved} if saved else rejected("invalid", msg)
     if msg.get("type") == "history":
         return {"type": "history", "records": stats.history(conn)}
     return None
+
+
+def rejected(reason: str, msg=None) -> dict:
+    """matchRejected reply; carries the match id when there is one so the page can tell which."""
+    reply = {"type": "matchRejected", "reason": reason}
+    match = msg.get("match") if isinstance(msg, dict) else None
+    if isinstance(match, dict) and stats._short_str(match.get("id"), 128):
+        reply["id"] = match["id"]
+    return reply
+
+
+def encode(event: dict) -> str:
+    """JSON for the wire; never emits NaN/Infinity (browsers can't parse them)."""
+    return json.dumps(event, ensure_ascii=False, allow_nan=False)
+
+
+_db_lock = threading.Lock()
+
+
+def _db_request(msg):
+    """Runs in a worker thread so SQLite and big history replies don't stall BLE forwarding."""
+    with _db_lock:
+        reply = handle_request(msg, db)
+        return None if reply is None else encode(reply)
+
+
+class RateLimiter:
+    """Token bucket: `burst` messages at once, refilled at `per_sec`."""
+
+    def __init__(self, burst: float, per_sec: float, clock=time.monotonic):
+        self.burst, self.per_sec, self.clock = burst, per_sec, clock
+        self.tokens, self.last = float(burst), clock()
+
+    def allow(self) -> bool:
+        now = self.clock()
+        self.tokens = min(self.burst, self.tokens + (now - self.last) * self.per_sec)
+        self.last = now
+        if self.tokens < 1:
+            return False
+        self.tokens -= 1
+        return True
+
+
+async def handle_message(ws, raw, limiter: RateLimiter) -> None:
+    """One client message. Problems are answered with matchRejected, never by dropping the link."""
+    if not limiter.allow():
+        await ws.send(encode(rejected("rateLimited")))
+        return
+    if not isinstance(raw, str):
+        await ws.send(encode(rejected("binary")))
+        return
+    try:
+        msg = json.loads(raw)
+    except (ValueError, RecursionError):  # RecursionError: deeply nested [[[[...]]]]
+        await ws.send(encode(rejected("badJson")))
+        return
+    seg = inject_segment(msg) if allow_inject else None
+    if seg:
+        await broadcast(segment_event(seg, raw="inject"))
+        return
+    reply = await asyncio.to_thread(_db_request, msg)
+    if reply is not None:
+        await ws.send(reply)
 
 
 async def ws_handler(ws) -> None:
@@ -138,20 +209,17 @@ async def ws_handler(ws) -> None:
         await ws.close(1013, "too many clients")
         return
     clients.add(ws)
+    limiter = RateLimiter(RATE_BURST, RATE_PER_SEC)
     try:
         await ws.send(json.dumps({"type": "board", "connected": board_connected}))
         async for raw in ws:
             try:
-                msg = json.loads(raw)
-            except ValueError:
-                continue
-            seg = inject_segment(msg) if allow_inject else None
-            if seg:
-                await broadcast(segment_event(seg, raw="inject"))
-                continue
-            reply = handle_request(msg, db)
-            if reply is not None:
-                await ws.send(json.dumps(reply, ensure_ascii=False))
+                await handle_message(ws, raw, limiter)
+            except websockets.ConnectionClosed:
+                raise
+            except Exception as exc:  # one bad message must not cost the client its connection
+                print(f"[bridge] message error: {exc!r}", flush=True)
+                await ws.send(encode(rejected("error")))
     except websockets.ConnectionClosed:
         pass
     finally:
@@ -251,6 +319,9 @@ async def main() -> None:
 
     global board_connected, db, allow_inject
     db = stats.open_db(args.db)
+    purged = stats.purge_invalid(db)
+    if purged:
+        print(f"[bridge] removed {purged} invalid match record(s) from {args.db}", flush=True)
     if args.simulate:
         board_connected = True  # pretend board present so UI shows connected
         allow_inject = True
