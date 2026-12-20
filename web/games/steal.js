@@ -1,5 +1,6 @@
 // GDD-8 Steal 竊分大盜
-import { registerGame, benchAllBut } from '../engine/core.js';
+import { registerGame } from '../engine/core.js';
+import { leadersOrTiebreak, rankByScore, roundsOrTiebreakLabel } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Player} Player */
@@ -82,27 +83,19 @@ export default registerGame({
   // GDD: after 6 rounds top score wins; a tie plays one extra round (tied players only), then joint winners
   onRoundEnd(s, ctx) {
     if (s.round < s.config.options.rounds) return;
-    const contenders = s.players.filter((p) => !p.benched);
-    const best = Math.max(...contenders.map((p) => p.score));
-    const leaders = contenders.filter((p) => p.score === best);
-    if (leaders.length > 1 && !s.g.tiebreak) {
-      s.g.tiebreak = true;
-      benchAllBut(s, leaders.map((p) => p.id));
-      ctx.emit({ kind: 'announce', text: 'TIE — EXTRA ROUND' });
-      return;
-    }
+    const leaders = leadersOrTiebreak(s, ctx);
+    if (!leaders) return;
     ctx.finish(leaders.map((p) => p.id), leaders.length > 1 ? 'joint' : 'score');
     ctx.emit({ kind: 'announce', text: 'WINNER' });
   },
 
-  ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score || b.stolen - a.stolen),
+  ranking: rankByScore('stolen'),
 
   board: { score: (p) => p.score },
 
   view: {
     title: () => 'Steal',
-    roundLabel: (s) =>
-      s.g.tiebreak ? '⚔ 決勝回合 TIEBREAK' : `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,
+    roundLabel: roundsOrTiebreakLabel,
     score: (p) => p.score,
     badge: (p, s) => (leader(s) === p && s.players.some((o) => o.score !== p.score) ? '👑' : p.score < 0 ? '💸' : ''),
     sub: (p) => `偷了 ${p.stolen}`,

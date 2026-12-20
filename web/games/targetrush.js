@@ -2,6 +2,7 @@
 import { registerGame } from '../engine/core.js';
 import { rng, randInt } from '../engine/random.js';
 import { multiplier } from '../engine/segments.js';
+import { allThreeHit, finishTopScoreAfterLastRound, rankByScore, roundsLabel, targetsBanner } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Segment} Segment */
@@ -79,32 +80,22 @@ export default registerGame({
   },
 
   onTurnEnd(s, ctx) {
-    if (s.g.results.length === 3 && s.g.results.every((/** @type {string} */ r) => r === 'hit')) {
+    if (allThreeHit(s.g.results)) {
       s.players[s.current].score += PERFECT_TURN;
       ctx.emit({ kind: 'announce', text: '完美快閃 +' + PERFECT_TURN });
     }
   },
 
-  onRoundEnd(s, ctx) {
-    if (s.round < s.config.options.rounds) return;
-    const best = Math.max(...s.players.map((p) => p.score));
-    ctx.finish(s.players.filter((p) => p.score === best).map((p) => p.id), 'score');
-    ctx.emit({ kind: 'announce', text: 'WINNER' });
-  },
+  onRoundEnd: finishTopScoreAfterLastRound,
 
-  ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score || b.bestCombo - a.bestCombo),
+  ranking: rankByScore('bestCombo'),
 
   board: { score: (p) => p.score },
 
   view: {
     title: () => 'Target Rush',
-    roundLabel: (s) => `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,
-    banner: (s) =>
-      '目標：' + s.g.targets.map((/** @type {Target} */ t, /** @type {number} */ i) => {
-        const r = s.g.results[i];
-        const mark = r === 'hit' ? '✓' : r ? '✗' : i === s.darts.length && s.phase === 'aiming' ? '▶' : '';
-        return mark + targetLabel(t);
-      }).join('  →  '),
+    roundLabel: roundsLabel,
+    banner: (s) => targetsBanner(s, targetLabel),
     score: (p) => p.score,
     sub: (p) => (p.combo >= 2 ? `🔥 連擊 ${p.combo}` : `最長連擊 ${p.bestCombo}`),
     hint: () => '每鏢一個目標：命中 10/20/30（BULL 25/50），連擊加分，三鏢全中 +30；沒中目標得個位數',

@@ -2,6 +2,7 @@
 import { registerGame, activePlayers } from '../engine/core.js';
 import { rng, randInt } from '../engine/random.js';
 import { multiplier } from '../engine/segments.js';
+import { roundLimitLabel } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').TurnContext} TurnContext */
@@ -128,7 +129,7 @@ export default registerGame({
 
   view: {
     title: () => '吹氣球',
-    roundLabel: (s) => `ROUND ${s.round} / ${s.config.options.maxRounds}`,
+    roundLabel: roundLimitLabel,
     banner: (s) => `本回合灌氣區：${s.g.fill}`,
     score: (p) => p.score,
     meter: (p) => p.score / GOAL,

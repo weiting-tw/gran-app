@@ -1,12 +1,9 @@
 // GDD-1 Count Up 累分挑戰
-import { registerGame, benchAllBut } from '../engine/core.js';
+import { registerGame } from '../engine/core.js';
+import { leadersOrTiebreak, rankByScore, roundsOrTiebreakLabel } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Player} Player */
-
-/** @param {GameState} s */
-const byScore = (s) =>
-  s.players.slice().sort((a, b) => b.score - a.score || b.bestDart - a.bestDart);
 
 export default registerGame({
   id: 'countup',
@@ -36,16 +33,8 @@ export default registerGame({
   // still tied -> joint winners (no endless extra rounds).
   onRoundEnd(s, ctx) {
     if (s.round < s.config.options.rounds) return;
-    // in the tiebreak only the tied players threw, so only they can win it
-    const contenders = s.players.filter((p) => !p.benched);
-    const best = Math.max(...contenders.map((p) => p.score));
-    const leaders = contenders.filter((p) => p.score === best);
-    if (!s.g.tiebreak && leaders.length > 1) {
-      s.g.tiebreak = true;
-      benchAllBut(s, leaders.map((p) => p.id));
-      ctx.emit({ kind: 'announce', text: 'TIE — EXTRA ROUND' });
-      return;
-    }
+    const leaders = leadersOrTiebreak(s, ctx);
+    if (!leaders) return;
     if (leaders.length === 1) {
       ctx.finish([leaders[0].id], 'score');
     } else {
@@ -58,7 +47,7 @@ export default registerGame({
     ctx.emit({ kind: 'announce', text: 'WINNER' });
   },
 
-  ranking: byScore,
+  ranking: rankByScore('bestDart'),
 
   board: {
     score: (p) => p.score,
@@ -68,10 +57,7 @@ export default registerGame({
 
   view: {
     title: () => 'Count Up',
-    roundLabel: (s) =>
-      s.g.tiebreak
-        ? '⚔ 決勝回合 TIEBREAK'
-        : `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,
+    roundLabel: roundsOrTiebreakLabel,
     score: (p) => p.score,
     sub: (p) => `最高單鏢 ${p.bestDart}${p.tonCount ? ' · TON×' + p.tonCount : ''}`,
     resultScore: (p) => `${p.score}（最高單鏢 ${p.bestDart}）`,
