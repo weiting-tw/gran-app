@@ -61,6 +61,8 @@ export default registerGame({
   category: 'party',
   players: { min: 2, max: 6 },
   defaults: { rounds: 6 },
+  // no repeated cards: the deck can't be longer than the common cards
+  validate: (o) => (o.rounds <= CARDS.filter((card) => !card.rare).length ? null : 'Chaos 回合數不能超過規則卡數量'),
 
   init(s) {
     s.g.deck = drawDeck(s.config.options.seed, s.config.options.rounds);

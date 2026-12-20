@@ -37,12 +37,49 @@ export function listGames() {
   return [...registry.values()];
 }
 
+const ROUND_OPTIONS = ['rounds', 'maxRounds'];
+const MAX_ROUNDS = 50;
+
+/**
+ * Refuse configs the games can't play (wrong head count, impossible rounds):
+ * a corrupt save or a future caller gets a clear error instead of a dead end.
+ * @param {GameDefinition} def @param {{ players: string[], options?: Record<string, any> }} config
+ */
+export function validateConfig(def, config) {
+  if (!Array.isArray(config.players) || !config.players.every((n) => typeof n === 'string')) {
+    throw new Error('players must be a list of names');
+  }
+  const n = config.players.length;
+  if (n < def.players.min || n > def.players.max) {
+    throw new Error(`${def.name.zh} 需要 ${def.players.min}–${def.players.max} 人（目前 ${n} 人）`);
+  }
+  const options = { ...def.defaults, ...(config.options || {}) };
+  for (const key of ROUND_OPTIONS) {
+    if (key in options && !(Number.isInteger(options[key]) && options[key] >= 1 && options[key] <= MAX_ROUNDS)) {
+      throw new Error(`${key} 必須是 1–${MAX_ROUNDS} 的整數`);
+    }
+  }
+  if ('seed' in options && !Number.isFinite(options.seed)) throw new Error('seed must be a number');
+  const err = def.validate?.(options);
+  if (err) throw new Error(err);
+}
+
 /**
  * @param {{ game: string, players: string[], options?: Record<string, any> }} config
  * @returns {GameState}
  */
 export function createGame(config) {
+  return createGameWithEffects(config).state;
+}
+
+/**
+ * Like createGame, plus what the first turn announces (e.g. Chaos's first rule card).
+ * @param {{ game: string, players: string[], options?: Record<string, any> }} config
+ * @returns {{ state: GameState, effects: Effect[] }}
+ */
+export function createGameWithEffects(config) {
   const def = getGame(config.game);
+  validateConfig(def, config);
   /** @type {Player[]} */
   const players = config.players.map((name, i) => ({
     id: 'p' + (i + 1),
@@ -75,7 +112,7 @@ export function createGame(config) {
   def.init(state);
   const effects = /** @type {Effect[]} */ ([]);
   def.onTurnStart?.(state, makeContext(state, def, effects));
-  return state;
+  return { state, effects };
 }
 
 /** @param {GameState} s @returns {GameState} */
@@ -272,8 +309,12 @@ export function applyEvent(prev, event) {
     if (!def.onEvent || (state.phase !== 'selectTarget' && state.phase !== 'choice')) {
       return { state: prev, effects: [] };
     }
+    const before = state.phase;
     def.onEvent(state, event, ctx);
     const after = /** @type {import('./types.js').Phase} */ (state.phase); // onEvent may change it
+    // the game refused it (e.g. picked a player who can't be picked): keep it out of
+    // the history so it doesn't use up an undo
+    if (after === before) return { state: prev, effects: [] };
     if (after === 'gameEnd') finishEffects(effects);
     else if (after === 'aiming' && state.darts.length >= DARTS_PER_TURN) endTurn(state, def, effects);
   } else {

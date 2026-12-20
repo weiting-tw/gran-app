@@ -1,4 +1,4 @@
-import { createGame, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
+import { createGameWithEffects, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
 import { saveGame, loadGame, clearGame } from './session.js';
 import { bluetoothSupported, connectGranboard } from './board/granboard.js';
 import {
@@ -6,7 +6,7 @@ import {
 } from './board/connection.js';
 import { matchRecord, loadHistory, saveHistory, upsert, mergeHistory, leaderboards } from './stats.js';
 import {
-  createQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
+  createQueue, isQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
   MIN_PLAYERS, REST_STREAK,
 } from './queue.js';
 
@@ -122,11 +122,19 @@ $('#setup-start').addEventListener('click', () => {
 function startGame(config) {
   paused = false;
   // fresh seed per game; replay (undo / resume) reuses the one stored in config
-  state = createGame({ ...config, options: { ...config.options, seed: newSeed() } });
+  let started;
+  try {
+    started = createGameWithEffects({ ...config, options: { ...config.options, seed: newSeed() } });
+  } catch (err) {
+    announce(err instanceof Error ? err.message : String(err)); // e.g. too few players for this game
+    return;
+  }
+  state = started.state;
   pendingChangeUntil = 0;
   saveGame(store, state);
   show('game');
   render();
+  for (const fx of started.effects) if (fx.kind === 'announce') announce(fx.text); // Chaos's first card
 }
 
 function leaveGame() {
@@ -442,6 +450,7 @@ function saveQueue() {
   } catch { /* storage unavailable */ }
 }
 try { queue = JSON.parse(store.getItem(QUEUE_KEY) || 'null'); } catch { queue = null; }
+if (queue !== null && !isQueue(queue)) { queue = null; saveQueue(); } // corrupt save: start fresh
 
 const isQueueMatch = (s) => !!(queue && s && s.config.options.queueMatch === queue.matchNo);
 

@@ -69,7 +69,7 @@ export function upsert(list, rec) {
 export function mergeHistory(local, remote) {
   let out = local;
   for (const r of remote) if (isRecord(r)) out = upsert(out, { ...r, synced: true });
-  return out;
+  return out.slice(-MAX_LOCAL); // newest only: memory stays bounded however much the bridge sends
 }
 
 /** Shape check for records that come from outside (bridge / storage). @param {any} r @returns {r is MatchRecord} */
@@ -77,6 +77,7 @@ export function isRecord(r) {
   return !!r && typeof r.id === 'string' && typeof r.game === 'string' && typeof r.board === 'string'
     && typeof r.title === 'string' && Number.isFinite(r.playedAt) && Array.isArray(r.players)
     && r.players.every((/** @type {any} */ p) => p && typeof p.name === 'string'
+      && Number.isInteger(p.rank) && typeof p.won === 'boolean' && typeof p.label === 'string'
       && (p.score === null || Number.isFinite(p.score)));
 }
 

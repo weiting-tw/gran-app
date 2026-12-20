@@ -41,6 +41,26 @@ export function createQueue(names, match) {
   };
 }
 
+/**
+ * Shape check for a saved queue (localStorage can hold anything): every id it
+ * points at must exist, so the queue screen can always be drawn.
+ * @param {any} q @returns {q is QueueState}
+ */
+export function isQueue(q) {
+  if (!q || typeof q !== 'object' || !Array.isArray(q.roster) || !Array.isArray(q.queue)
+    || !Array.isArray(q.stage) || q.stage.length !== 2 || !Array.isArray(q.hallOfFame)
+    || !q.match || typeof q.match.game !== 'string' || !Number.isInteger(q.matchNo)) return false;
+  const ids = new Set();
+  for (const c of q.roster) {
+    if (!c || typeof c.id !== 'string' || typeof c.name !== 'string'
+      || !['wins', 'matches', 'streak', 'bestStreak'].every((k) => Number.isInteger(c[k]))) return false;
+    ids.add(c.id);
+  }
+  const known = (/** @type {any} */ id) => id === null || id === undefined || ids.has(id);
+  return [...q.stage, ...q.queue].every((id) => ids.has(id)) && known(q.lastWinner) && known(q.restedChampion)
+    && q.hallOfFame.every((/** @type {any} */ f) => f && typeof f.name === 'string' && Number.isInteger(f.streak));
+}
+
 /** @param {QueueState} q @param {string} id */
 export const contender = (q, id) => {
   const c = q.roster.find((x) => x.id === id);
@@ -62,6 +82,7 @@ const clone = (q) => JSON.parse(JSON.stringify(q));
  * @param {number[]} winnerIdx
  */
 export function recordResult(prev, winnerIdx) {
+  if (!Array.isArray(winnerIdx) || winnerIdx.some((i) => i !== 0 && i !== 1)) return prev; // not a stage seat
   const q = clone(prev);
   const [holderId, challengerId] = q.stage;
   const winnerId = winnerIdx.length === 1 ? q.stage[winnerIdx[0]] : challengerId;
