@@ -76,3 +76,15 @@ export function loadConnection(store, loc, bluetoothOk) {
 export function saveConnection(store, settings) {
   try { store.setItem(CONNECTION_KEY, JSON.stringify(settings)); } catch { /* storage full or blocked */ }
 }
+
+/**
+ * Whether a hit from the wire (bridge or Bluetooth) names a real board segment:
+ * 1–20 single / double / triple, or bull single / double. Never trust the wire blindly.
+ * @param {unknown} section @param {unknown} segType
+ * @returns {segType is 'single' | 'double' | 'triple'}
+ */
+export function isBoardSegment(section, segType) {
+  if (section === 25) return segType === 'single' || segType === 'double';
+  return Number.isInteger(section) && /** @type {number} */ (section) >= 1 && /** @type {number} */ (section) <= 20
+    && (segType === 'single' || segType === 'double' || segType === 'triple');
+}

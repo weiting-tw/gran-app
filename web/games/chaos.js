@@ -3,6 +3,7 @@
 // scores are revealed once everyone has thrown. The first thrower rotates each round.
 import { registerGame } from '../engine/core.js';
 import { rng, randInt } from '../engine/random.js';
+import { finishTopScoreAfterLastRound, rankByScore, roundsLabel } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Segment} Segment */
@@ -131,19 +132,16 @@ export default registerGame({
 
   onRoundEnd(s, ctx) {
     s.g.shown = Object.fromEntries(s.players.map((p) => [p.id, p.score]));
-    if (s.round < s.config.options.rounds) return;
-    const best = Math.max(...s.players.map((p) => p.score));
-    ctx.finish(s.players.filter((p) => p.score === best).map((p) => p.id), 'score');
-    ctx.emit({ kind: 'announce', text: 'WINNER' });
+    finishTopScoreAfterLastRound(s, ctx);
   },
 
-  ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score),
+  ranking: rankByScore(),
 
   board: { score: (p) => p.score },
 
   view: {
     title: () => 'Chaos',
-    roundLabel: (s) => `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,
+    roundLabel: roundsLabel,
     banner: (s) => {
       const c = card(s);
       if (s.g.revealedRound === s.round || s.phase === 'gameEnd') {

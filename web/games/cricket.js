@@ -1,6 +1,7 @@
 // GDD-3 Cricket 板球
 import { registerGame } from '../engine/core.js';
 import { multiplier } from '../engine/segments.js';
+import { roundLimitLabel } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Player} Player */
@@ -65,7 +66,7 @@ export default registerGame({
 
   view: {
     title: () => 'Cricket',
-    roundLabel: (s) => `ROUND ${s.round} / ${s.config.options.maxRounds}`,
+    roundLabel: roundLimitLabel,
     score: (p) => p.score,
     sub: (p) => `已開 ${openCount(p)} / 7`,
     hint: () => '打 15–20 與 BULL：3 次開格，開格後再中得分；全部人都開的格子封鎖',

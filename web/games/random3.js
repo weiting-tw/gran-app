@@ -2,6 +2,7 @@
 import { registerGame } from '../engine/core.js';
 import { rng, randInt } from '../engine/random.js';
 import { multiplier, neighbours } from '../engine/segments.js';
+import { allThreeHit, finishTopScoreAfterLastRound, rankByScore, roundsLabel, targetsBanner } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 
@@ -71,7 +72,7 @@ export default registerGame({
 
   onTurnEnd(s, ctx) {
     const me = s.players[s.current];
-    const all = s.g.results.length === 3 && s.g.results.every((/** @type {string} */ r) => r === 'hit');
+    const all = allThreeHit(s.g.results);
     if (all) {
       me.score += ALL_THREE;
       ctx.emit({ kind: 'announce', text: '三連星 +' + ALL_THREE });
@@ -83,26 +84,16 @@ export default registerGame({
     me.lastAllThree = all;
   },
 
-  onRoundEnd(s, ctx) {
-    if (s.round < s.config.options.rounds) return;
-    const best = Math.max(...s.players.map((p) => p.score));
-    ctx.finish(s.players.filter((p) => p.score === best).map((p) => p.id), 'score');
-    ctx.emit({ kind: 'announce', text: 'WINNER' });
-  },
+  onRoundEnd: finishTopScoreAfterLastRound,
 
-  ranking: (s) => s.players.slice().sort((a, b) => b.score - a.score || b.targetHits - a.targetHits),
+  ranking: rankByScore('targetHits'),
 
   board: { score: (p) => p.score },
 
   view: {
     title: () => 'Random 3',
-    roundLabel: (s) => `ROUND ${Math.min(s.round, s.config.options.rounds)} / ${s.config.options.rounds}`,
-    banner: (s) =>
-      '目標：' + s.g.targets.map((/** @type {number} */ t, /** @type {number} */ i) => {
-        const r = s.g.results[i];
-        const mark = r === 'hit' ? '✓' : r ? '✗' : i === s.darts.length && s.phase === 'aiming' ? '▶' : '';
-        return mark + label(t);
-      }).join('  →  '),
+    roundLabel: roundsLabel,
+    banner: (s) => targetsBanner(s, label),
     score: (p) => p.score,
     sub: (p) => `命中率 ${p.dartsThrown ? Math.round((100 * p.targetHits) / p.dartsThrown) : 0}%`,
     hint: () => '依序打三個目標：命中 10/20/30，打到其他目標 5，相鄰數字 3，三個全中 +30',

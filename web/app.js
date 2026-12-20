@@ -3,10 +3,14 @@ import { saveGame, loadGame, clearGame } from './session.js';
 import { bluetoothSupported, connectGranboard } from './board/granboard.js';
 import { drawDartboard } from './board/dartboard.js';
 import { createBoardTest } from './board/boardtest.js';
+import { createBridgeClient } from './board/bridge-client.js';
 import {
-  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked,
+  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked, isBoardSegment,
 } from './board/connection.js';
-import { matchRecord, loadHistory, saveHistory, upsert, mergeHistory, leaderboards } from './stats.js';
+import { leaderboards } from './stats.js';
+import { createMatchLog } from './match-log.js';
+import { $, $$, escapeHtml } from './ui/dom.js';
+import { playSound } from './ui/sound.js';
 import {
   createQueue, isQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
   MIN_PLAYERS, REST_STREAK,
@@ -14,10 +18,6 @@ import {
 
 const store = window.localStorage;
 
-/** @param {string} s @returns {any} the element (UI code trusts its own markup) */
-const $ = (s) => document.querySelector(s);
-/** @param {string} s @returns {any[]} */
-const $$ = (s) => [...document.querySelectorAll(s)];
 const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board', 'boardtest'];
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
@@ -34,25 +34,6 @@ function setMoreOpen(open) {
   btn.textContent = open ? '✕' : '⋯';
   btn.setAttribute('aria-label', open ? '收合 MISS、UNDO' : '更多操作：MISS、UNDO');
 }
-
-// ---------- sound (WebAudio beeps, no assets needed)
-/** @type {AudioContext | null} */
-let audio = null;
-function beep(freq, dur = 0.12, delay = 0) {
-  try {
-    audio = audio || new (window.AudioContext || /** @type {any} */ (window).webkitAudioContext)();
-    const t = audio.currentTime + delay;
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.frequency.value = freq; o.type = 'square';
-    g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
-  } catch { /* audio unavailable */ }
-}
-const SOUNDS = {
-  hit: () => beep(880), miss: () => beep(220, 0.2), bust: () => { beep(160, 0.3); beep(120, 0.4, 0.15); },
-  turnEnd: () => beep(660), undo: () => beep(440), heartbeat: () => { beep(70, 0.1); beep(60, 0.12, 0.16); },
-  win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.18, i * 0.14)),
-};
 
 // ---------- setup state
 let selectedGame = 'countup';
@@ -235,7 +216,7 @@ function dispatch(event) {
     lastSavedAt = now;
   }
   for (const fx of result.effects) {
-    if (fx.kind === 'sound' && SOUNDS[fx.id]) SOUNDS[fx.id]();
+    if (fx.kind === 'sound') playSound(fx.id);
     if (fx.kind === 'announce') announce(fx.text);
   }
   // a plain countdown second only changes the banner: skip rebuilding the
@@ -435,49 +416,20 @@ function renderResult() {
 }
 
 // ---------- match history & leaderboards (local + SQLite on the bridge)
-let matchHistory = loadHistory(store);
-/** @type {import('./engine/types.js').GameState | null} */
-let recordedGame = null; // the finished state already recorded (render can run twice)
-/** @type {WebSocket | null} */
-let bridgeWs = null;
-
-/** the bridge stores what the match was, not our local sync flag */
-function toWire(rec) {
-  const copy = { ...rec };
-  delete copy.synced;
-  return copy;
-}
-
+/** @type {ReturnType<typeof createBridgeClient> | null} */
+let bridge = null;
+/** @param {object} msg */
 function sendToBridge(msg) {
-  if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) bridgeWs.send(JSON.stringify(msg));
+  bridge?.send(msg);
 }
+const matchLog = createMatchLog(store, sendToBridge);
 
 function recordMatch() {
-  if (!state || recordedGame === state) return;
-  recordedGame = state;
-  const rec = { ...matchRecord(state, Date.now()), synced: false };
-  matchHistory = upsert(matchHistory, rec);
-  saveHistory(store, matchHistory);
-  sendToBridge({ type: 'saveMatch', match: toWire(rec) });
-}
-
-function syncHistory() {
-  for (const rec of matchHistory.filter((r) => !r.synced)) sendToBridge({ type: 'saveMatch', match: toWire(rec) });
-  sendToBridge({ type: 'history' });
-}
-
-function onBridgeStats(ev) {
-  if (ev.type === 'matchSaved') {
-    matchHistory = matchHistory.map((r) => (r.id === ev.id ? { ...r, synced: true } : r));
-    saveHistory(store, matchHistory);
-  } else if (ev.type === 'history' && Array.isArray(ev.records)) {
-    matchHistory = mergeHistory(matchHistory, ev.records);
-    saveHistory(store, matchHistory);
-    if ($('#screen-board').classList.contains('active')) renderBoard();
-  }
+  if (state) matchLog.record(state, Date.now());
 }
 
 function renderBoard() {
+  const matchHistory = matchLog.records();
   const { wins, top } = leaderboards(matchHistory);
   const box = $('#board-content');
   box.innerHTML = '';
@@ -686,10 +638,6 @@ $('#queue-end').addEventListener('click', () => {
   show('result');
 });
 
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 $('#btn-more').addEventListener('click', () => setMoreOpen($('#more-actions').hidden));
 $('#btn-miss').addEventListener('click', () => dispatch({ kind: 'miss' }));
 $('#btn-undo').addEventListener('click', () => dispatch({ kind: 'undo' }));
@@ -738,15 +686,8 @@ function setBoardConnected(connected) {
 $('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; updateFreeze(); });
 
 // ---------- board connection: Pi bridge, Bluetooth straight from the browser, or sim only
-function isBoardSegment(section, segType) {
-  if (section === 25) return segType === 'single' || segType === 'double';
-  return Number.isInteger(section) && section >= 1 && section <= 20
-    && (segType === 'single' || segType === 'double' || segType === 'triple');
-}
-
 const hadSavedConnection = (() => { try { return store.getItem(CONNECTION_KEY) !== null; } catch { return false; } })();
 let connection = loadConnection(store, location, bluetoothSupported());
-let bridgeGen = 0; // bumps on every switch so an old socket never reconnects
 /** @type {{ name: string, disconnect: () => void } | null} */
 let btBoard = null;
 
@@ -796,59 +737,39 @@ function onBoardHit(section, segType) {
   dispatch({ kind: 'hit', segment: makeSegment(section, segType) });
 }
 
-const PING_MS = 10_000;
-const SILENT_LIMIT_MS = 25_000; // no word from the bridge for this long: the link is dead
-let bridgeRetry = 0;
-function connectBridge(url, gen) {
-  if (gen !== bridgeGen) return;
-  const ws = new WebSocket(url);
-  bridgeWs = ws;
-  let lastHeard = Date.now();
-  /** @type {any} */
-  let heartbeat = null;
-  ws.onopen = () => {
-    bridgeRetry = 0;
-    bridgeDown = false;
-    lastHeard = Date.now();
-    if (!boardConnected) setStatus('橋接已連線，等待鏢板…', false);
-    heartbeat = setInterval(() => {
-      // a half-open socket never fires onclose by itself
-      if (Date.now() - lastHeard > SILENT_LIMIT_MS) return ws.close();
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping' }));
-    }, PING_MS);
-    syncHistory();
-  };
-  ws.onmessage = (msg) => {
-    lastHeard = Date.now();
-    let ev;
-    try { ev = JSON.parse(msg.data); } catch { return; }
-    onBridgeStats(ev);
-    if (ev.type === 'board') onBoardConnection(!!ev.connected, '鏢板已連線（Pi 橋接）');
-    else if (testing() && (ev.type === 'hit' || ev.type === 'unknown' || ev.type === 'changePlayer')) {
-      const raw = typeof ev.raw === 'string' ? ev.raw.slice(0, 40) : ev.type === 'changePlayer' ? '66-84-78-64' : '';
-      boardTest.signal(raw, ev.type === 'hit' ? ev : null);
-    } else if (ev.type === 'hit') onBoardHit(ev.section, ev.segType);
-    else if (ev.type === 'changePlayer') requestChangePlayer();
-  };
-  ws.onclose = () => {
-    clearInterval(heartbeat);
-    if (gen !== bridgeGen) return;
-    setStatus('橋接未連線（模擬鏢盤可用）', false);
-    bridgeDown = true;
-    setBoardConnected(false);
-    const wait = Math.min(1000 * 2 ** bridgeRetry, 15_000);
-    bridgeRetry++;
-    setTimeout(() => connectBridge(url, gen), wait);
-  };
-  ws.onerror = () => ws.close();
+/** A message from the Pi bridge: board state, darts, RESET, or match history. */
+function onBridgeMessage(ev) {
+  if (matchLog.onBridgeMessage(ev) && $('#screen-board').classList.contains('active')) renderBoard();
+  if (ev.type === 'board') onBoardConnection(!!ev.connected, '鏢板已連線（Pi 橋接）');
+  else if (testing() && (ev.type === 'hit' || ev.type === 'unknown' || ev.type === 'changePlayer')) {
+    const raw = typeof ev.raw === 'string' ? ev.raw.slice(0, 40) : ev.type === 'changePlayer' ? '66-84-78-64' : '';
+    boardTest.signal(raw, ev.type === 'hit' ? ev : null);
+  } else if (ev.type === 'hit') onBoardHit(ev.section, ev.segType);
+  else if (ev.type === 'changePlayer') requestChangePlayer();
+}
+
+/** @param {string} url */
+function connectBridge(url) {
+  bridge = createBridgeClient({
+    url,
+    onOpen: () => {
+      bridgeDown = false;
+      if (!boardConnected) setStatus('橋接已連線，等待鏢板…', false);
+      matchLog.sync();
+    },
+    onMessage: onBridgeMessage,
+    onClose: () => {
+      setStatus('橋接未連線（模擬鏢盤可用）', false);
+      bridgeDown = true;
+      setBoardConnected(false);
+    },
+  });
 }
 
 function stopSources() {
-  bridgeGen++;
-  bridgeRetry = 0;
   bridgeDown = false;
   boardConnected = false;
-  if (bridgeWs) { const ws = bridgeWs; bridgeWs = null; ws.close(); }
+  if (bridge) { const b = bridge; bridge = null; b.close(); }
   if (btBoard) { const b = btBoard; btBoard = null; b.disconnect(); }
 }
 
@@ -860,7 +781,7 @@ function startConnection() {
       setStatus('橋接位址被瀏覽器擋下，點這裡設定', false);
     } else {
       setStatus('連線橋接中…', false);
-      connectBridge(bridgeUrl, bridgeGen);
+      connectBridge(bridgeUrl);
     }
   } else if (mode === 'bluetooth') {
     setStatus(bluetoothSupported() ? '藍牙未連線，點這裡連線' : '這個瀏覽器不支援藍牙', false);
