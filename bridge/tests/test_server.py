@@ -42,18 +42,28 @@ def test_other_websites_are_refused():
 
 def test_inject_ignored_with_a_real_board_and_works_in_simulation():
     async def try_inject(uri):
+        """Everything the bridge sends back after an inject (hits go out through the
+        broadcast queue, so they may arrive before or after the history reply)."""
         async with websockets.connect(uri) as ws:
             await _first_json(ws)  # board state
             await ws.send(json.dumps({"type": "inject", "shortName": "T20"}))
             await ws.send(json.dumps({"type": "history"}))  # always answered
-            return await _first_json(ws)
+            got = [await _first_json(ws)]
+            while True:
+                try:
+                    got.append(json.loads(await asyncio.wait_for(ws.recv(), 0.3)))
+                except TimeoutError:
+                    return got
 
     async def real(uri):
-        assert (await try_inject(uri))["type"] == "history"  # no hit came before it
+        got = await try_inject(uri)
+        assert [ev["type"] for ev in got] == ["history"]  # no hit at all
 
     async def simulated(uri):
-        ev = await try_inject(uri)
-        assert ev["type"] == "hit" and ev["shortName"] == "T20"
+        got = await try_inject(uri)
+        hits = [ev for ev in got if ev["type"] == "hit"]
+        assert len(hits) == 1 and hits[0]["shortName"] == "T20"
+        assert any(ev["type"] == "history" for ev in got)
 
     asyncio.run(_with_server(real))
     asyncio.run(_with_server(simulated, inject=True))
