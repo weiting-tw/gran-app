@@ -110,6 +110,7 @@ export function createGameWithEffects(config) {
     history: [],
   };
   def.init(state);
+  state.current = firstInRound(state, def);
   const effects = /** @type {Effect[]} */ ([]);
   def.onTurnStart?.(state, makeContext(state, def, effects));
   return { state, effects };
@@ -203,24 +204,43 @@ export function benchAllBut(state, tiedIds) {
   for (const p of state.players) p.benched = !tiedIds.includes(p.id);
 }
 
+/** Seat that throws first this round: the game's roundStart (e.g. Chaos rotates it), else seat 0. @param {GameState} state @param {GameDefinition} def */
+function roundStartSeat(state, def) {
+  const n = state.players.length;
+  const at = def.roundStart ? Math.trunc(def.roundStart(state)) : 0;
+  return Number.isFinite(at) ? ((at % n) + n) % n : 0;
+}
+
+/** First seat of this round that still plays. @param {GameState} state @param {GameDefinition} def */
+function firstInRound(state, def) {
+  const n = state.players.length;
+  let i = roundStartSeat(state, def);
+  for (let step = 0; step < n && !plays(state.players[i]); step++) i = (i + 1) % n;
+  return i;
+}
+
 /** @param {GameState} state @param {GameDefinition} def @param {Effect[]} effects */
 function advance(state, def, effects) {
   const ctx = makeContext(state, def, effects);
   state.darts = [];
   state.bust = false;
-  // next active player; wrapping past the end completes a round
+  // next active player in this round's order; going past its last seat completes the round
   const n = state.players.length;
+  const start = roundStartSeat(state, def);
+  let pos = (state.current - start + n) % n;
   let i = state.current;
   let wrapped = false;
   for (let step = 0; step < n; step++) {
-    i++;
-    if (i >= n) { i = 0; wrapped = true; }
+    pos++;
+    if (pos >= n) { pos = 0; wrapped = true; }
+    i = (start + pos) % n;
     if (plays(state.players[i])) break;
   }
   if (wrapped) {
     def.onRoundEnd?.(state, ctx);
     if (state.phase === 'gameEnd') return finishEffects(effects);
     state.round++;
+    i = firstInRound(state, def); // the new round may start at another seat
   }
   if (!state.players.some(plays)) {
     ctx.finish([]);

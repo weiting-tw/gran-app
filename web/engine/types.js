@@ -60,6 +60,7 @@
  * @property {(p: Player, s: GameState) => string | number} score   big number on the player card
  * @property {(p: Player, s: GameState, isCurrent: boolean) => string} sub
  * @property {(s: GameState) => string} [hint]                        aiming-phase hint line
+ * @property {(s: GameState) => string} [turnEndText]                 turn-end line instead of the dart total (Chaos keeps its card hidden)
  * @property {(p: Player, s: GameState) => string} resultScore
  * @property {(s: GameState) => string} [resultNote]
  * @property {(p: Player, s: GameState) => number} [meter]           0..1, drawn as a balloon / gauge on the card
@@ -103,6 +104,7 @@
  * @property {(s: GameState, ctx: TurnContext) => void} [onTurnStart]
  * @property {(s: GameState, ctx: TurnContext) => void} [onTurnEnd]
  * @property {(s: GameState, ctx: TurnContext) => void} [onRoundEnd]  after every active player threw; may finish
+ * @property {(s: GameState) => number} [roundStart]  seat index that throws first this round (default 0); rotates the order
  * @property {(s: GameState, ev: GameEvent, ctx: TurnContext) => void} [onEvent]  selectTarget / choice
  * @property {(s: GameState, ms: number, ctx: TurnContext) => void} [onTick]   countdown games only
  * @property {(s: GameState) => Player[]} ranking

@@ -122,10 +122,10 @@ test('cricket with 3 players: a number is closed only when everyone has opened i
   assert.equal(s.players[0].score, 20, 'no points on a closed number');
 });
 
-test('resume keeps a Hot Potato countdown and a pending target pick', () => {
+test('resume keeps a Hot Potato fuse and a pending target pick', () => {
   const store = memoryStore();
   let s = createGame({ game: 'hotpotato', players: ['A', 'B', 'C'], options: { seed: 4 } });
-  s = play(s, [{ kind: 'tick', ms: 1000 }, { kind: 'tick', ms: 1000 }]);
+  s = play(s, turn([MISS_EV, MISS_EV, MISS_EV]));
   saveGame(store, s);
   assert.deepEqual(loadGame(store)?.state, s);
 

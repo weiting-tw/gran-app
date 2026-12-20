@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, makeSegment, MISS } from '../web/engine.js';
-import { CARDS, drawDeck } from '../web/games/chaos.js';
-import { hit, play, turn, MISS_EV, UNDO } from './helpers.mjs';
+import { createGame, makeSegment, MISS, getGame } from '../web/engine.js';
+import { CARDS, drawDeck, hintsFor } from '../web/games/chaos.js';
+import { hit, play, turn, MISS_EV, UNDO, CHANGE } from './helpers.mjs';
 
 /** @param {string[]} players @param {number} seed */
 const newGame = (players, seed = 11) => createGame({ game: 'chaos', players, options: { seed } });
@@ -69,4 +69,41 @@ test('undo and 6-round finish', () => {
   assert.equal(s.players[0].score, 0);
   for (let r = 0; r < 6; r++) s = play(s, [...turn([MISS_EV, MISS_EV, MISS_EV]), ...turn([MISS_EV, MISS_EV, MISS_EV])]);
   assert.equal(s.phase, 'gameEnd');
+});
+
+test('every card has three hints, vague to clear; the lucky card names its number last', () => {
+  for (const c of CARDS) {
+    assert.equal(c.hints.length, 3, c.id);
+    assert.equal(hintsFor(c, 7, 0).length, 0);
+    assert.equal(hintsFor(c, 7, 2).length, 2);
+    assert.equal(hintsFor(c, 7, 9).length, 3);
+  }
+  assert.equal(hintsFor(cardById('lucky'), 13, 3)[2], '幸運數字是 13');
+});
+
+test('the card stays face down: hints unlock dart by dart, scores of the round stay hidden until everyone threw', () => {
+  const view = getGame('chaos').view;
+  let s = newGame(['A', 'B']);
+  assert.match(view.banner?.(s) ?? '', /本回合規則：？/);
+  s = play(s, [hit(20, 'triple')]);
+  assert.match(view.banner?.(s) ?? '', /提示：/);
+  assert.doesNotMatch(view.banner?.(s) ?? '', new RegExp(cardById(s.g.deck[0]).name));
+  assert.equal(view.score(s.players[0], s), 0, 'A sees 0 until the reveal');
+  s = play(s, [MISS_EV, MISS_EV, CHANGE]);
+  assert.equal(view.score(s.players[0], s), 0, 'still hidden while B throws');
+  s = play(s, [hit(5), MISS_EV, MISS_EV]); // B's turn ends: everyone threw round 1
+  assert.equal(s.g.revealedRound, 1);
+  assert.match(view.banner?.(s) ?? '', new RegExp(cardById(s.g.deck[0]).name), 'card turned over');
+  assert.equal(view.score(s.players[0], s), s.players[0].score);
+  assert.equal(view.score(s.players[1], s), s.players[1].score);
+});
+
+test('who throws first rotates every round', () => {
+  let s = newGame(['A', 'B', 'C']);
+  const firsts = [];
+  for (let r = 0; r < 4; r++) {
+    firsts.push(s.players[s.current].name);
+    for (let t = 0; t < 3; t++) s = play(s, turn([MISS_EV, MISS_EV, MISS_EV]));
+  }
+  assert.deepEqual(firsts, ['A', 'B', 'C', 'A']);
 });
