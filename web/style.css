@@ -222,8 +222,8 @@ body.sim-off #sim-panel { display: none; }
 #screen-game.active { flex-direction: row; align-items: stretch; gap: 24px; padding-top: 14px; padding-bottom: 0; }
 #screen-game #sim-panel { flex: none; align-self: center; margin-top: 0; }
 #screen-game #sim-board svg { width: min(340px, 52vh); height: min(340px, 52vh); }
-/* the three main buttons never scroll out of sight, whatever the table above them */
-#screen-game .actions {
+/* main buttons never scroll out of sight, whatever is above them (game table, long results) */
+.screen .actions {
   position: sticky; bottom: 0; z-index: 5; width: 100%; padding: 10px 0 14px;
   background: linear-gradient(to top, #0b1026 70%, rgba(11,16,38,0));
 }
@@ -241,6 +241,10 @@ body.sim-off #sim-panel { display: none; }
   #game-table th, #game-table td { padding: 0 18px; line-height: 1.15; }
   #turn-bar { min-height: 60px; }
   .dart { height: 56px; }
+  #screen-result h1 { font-size: 44px; margin: 8px 0 12px; }
+  .result-row { padding: 10px 22px; font-size: 26px; }
+  .result-row .rscore { font-size: 30px; }
+  #result-list { gap: 8px; }
 }
 
 /* ---------- tablets and phones */
