@@ -2,12 +2,15 @@ import { test, expect } from '@playwright/test';
 
 // Every screen has to fit phones (both ways up), tablets, desktops and the Pi kiosk:
 // nothing cut off sideways, and the game's main buttons always on screen.
+// Sizes follow the UI spec's checklist (docs/DESIGN_GUIDELINES.md), plus the Pi and a small phone.
 const SIZES = [
-  { name: 'phone portrait', width: 360, height: 740, touch: true },
-  { name: 'phone landscape', width: 740, height: 360, touch: true },
-  { name: 'tablet', width: 820, height: 1180, touch: true },
-  { name: 'Pi kiosk 720p', width: 1280, height: 720, touch: false },
-  { name: 'desktop 1080p', width: 1920, height: 1080, touch: false },
+  { name: 'desktop 1280x937', width: 1280, height: 937, touch: false, cols: 3 },
+  { name: 'desktop 1440x900', width: 1440, height: 900, touch: false, cols: 3 },
+  { name: 'Pi kiosk 720p', width: 1280, height: 720, touch: false, cols: 3 },
+  { name: 'tablet portrait', width: 768, height: 1024, touch: true, cols: 2 },
+  { name: 'phone portrait', width: 390, height: 844, touch: true, cols: 1 },
+  { name: 'small phone', width: 360, height: 740, touch: true, cols: 1 },
+  { name: 'phone landscape', width: 844, height: 390, touch: true, cols: 2 },
 ];
 
 /** Elements of the visible screen (and header / open dialogs) that stick out sideways. */
@@ -25,8 +28,33 @@ async function sticksOut(page) {
         }
       }
     }
+    const screen = document.querySelector('.screen.active');
+    if (document.documentElement.scrollWidth > vw + 1) bad.push(`page scrolls sideways ${document.documentElement.scrollWidth}/${vw}`);
+    if (screen && screen.scrollWidth > screen.clientWidth + 1) bad.push(`screen scrolls sideways ${screen.scrollWidth}/${screen.clientWidth}`);
     return bad.slice(0, 5);
   });
+}
+
+/** Buttons you can see in the header and the current screen that are shorter than a fingertip. */
+async function smallTargets(page) {
+  return page.evaluate(() => {
+    const bad = [];
+    for (const el of document.querySelectorAll('header button, .screen.active button')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height < 44) bad.push(`${el.id || el.textContent.trim().slice(0, 12)} ${Math.round(r.height)}px`);
+    }
+    return bad;
+  });
+}
+
+/** For each menu category: how many columns its cards use, and how many cards sit on the last row. */
+async function cardRows(page) {
+  return page.evaluate(() => [...document.querySelectorAll('#screen-menu .game-cards')].map((box) => {
+    const tops = [...box.children].map((c) => Math.round(c.getBoundingClientRect().top));
+    const lefts = new Set([...box.children].map((c) => Math.round(c.getBoundingClientRect().left)));
+    const last = Math.max(...tops);
+    return { cards: tops.length, cols: lefts.size, lastRow: tops.filter((t) => t === last).length };
+  }));
 }
 
 for (const size of SIZES) {
@@ -36,6 +64,15 @@ for (const size of SIZES) {
     test('menu, setup, game, connection settings and leaderboard fit the screen', async ({ page }) => {
       await page.goto('/');
       expect(await sticksOut(page), 'menu').toEqual([]);
+
+      // cards: 3 / 2 / 1 per row, and a category of three never ends with one card on its own row
+      const rows = await cardRows(page);
+      const classic = rows[0];
+      expect(classic.cards, 'classic has 3 games').toBe(3);
+      expect(classic.cols, 'cards per row').toBe(Math.min(size.cols, classic.cards));
+      for (const r of rows.filter((x) => x.cards === 3 && size.cols === 3)) expect(r.lastRow, 'no 2+1').toBe(3);
+      if (size.width <= 520) expect(await smallTargets(page), 'menu buttons at least 44px').toEqual([]);
+      await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-menu.png` });
 
       await page.click('#conn-open');
       await expect(page.locator('.conn-box')).toBeInViewport({ ratio: 0.9 });
@@ -51,9 +88,21 @@ for (const size of SIZES) {
       for (const id of ['#btn-miss', '#btn-undo', '#btn-change']) {
         await expect(page.locator(id), `${id} without scrolling`).toBeInViewport();
       }
-      await page.locator('#sim-board svg').scrollIntoViewIfNeeded();
-      const board = await page.locator('#sim-board svg').boundingBox();
-      expect(board && board.x >= 0 && board.x + board.width <= size.width + 1, 'sim board fits').toBeTruthy();
+      if (size.width <= 520) expect(await smallTargets(page), 'game buttons at least 44px').toEqual([]);
+      await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-game.png` });
+
+      if (size.width >= 901 || size.height <= 520) {
+        // side by side: scores on the left, the on-screen board on the right, both fully visible
+        await expect(page.locator('#players')).toBeInViewport();
+        await expect(page.locator('#sim-board svg')).toBeInViewport({ ratio: 0.95 });
+        const players = await page.locator('#players').boundingBox();
+        const board = await page.locator('#sim-board svg').boundingBox();
+        expect(players && board && board.x >= players.x + players.width - 1, 'board right of the scores').toBeTruthy();
+      } else {
+        await page.locator('#sim-board svg').scrollIntoViewIfNeeded();
+      }
+      const b = await page.locator('#sim-board svg').boundingBox();
+      expect(b && b.x >= 0 && b.x + b.width <= size.width + 1, 'sim board fits').toBeTruthy();
 
       await page.click('#game-quit');
       await page.click('#open-board');
@@ -75,6 +124,27 @@ for (const size of SIZES) {
       await expect(page.locator('#screen-result')).toHaveClass(/active/);
       expect(await sticksOut(page), 'result').toEqual([]);
       await expect(page.locator('#result-menu')).toBeInViewport();
+      await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-result.png` });
     });
   });
 }
+
+test.describe('connection hint', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('addresses in the hint stay on one line', async ({ page }) => {
+    await page.goto('/');
+    await page.click('#conn-open');
+    await page.click('#conn-modes button[data-mode="bridge"]');
+    await page.fill('#conn-url', 'not a url');
+    await page.click('#conn-url-save');
+    await expect(page.locator('#conn-hint code')).toHaveText('ws://192.168.1.20:8765');
+    await page.fill('#conn-url', 'ws://192.168.1.20:8765');
+    await page.click('#conn-url-save');
+    await expect(page.locator('#conn-hint code.cmd')).toContainText('bridge.py');
+    const lines = await page.locator('#conn-hint code:not(.cmd)').evaluateAll((els) => els.map((el) => [el.textContent, el.getClientRects().length]));
+    expect(lines.length, 'origin shown as code').toBeGreaterThan(0);
+    for (const [text, n] of lines) expect(n, `${text} on one line`).toBe(1);
+    expect(await sticksOut(page), 'connection settings').toEqual([]);
+  });
+});
