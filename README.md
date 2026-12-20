@@ -35,15 +35,18 @@ GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重�
                           │ WebSocket ws://<host>:8765  JSON 事件
                           ▼
                        web/ 靜態前端（Chromium kiosk，無 build step）
-                          ├─ web/board/*.js       連線設定、Web Bluetooth 直連（不經橋接也能玩）
+                          ├─ web/board/*.js       連線設定、Web Bluetooth 直連（不經橋接也能玩）、橋接 WebSocket（重連 / 心跳）
                           ├─ web/engine/core.js   回合管理（3 鏢、換人、回合、淘汰跳過、Undo replay、結束）
                           ├─ web/engine/*.js      鏢區、checkout 提示、JSDoc 型別
                           ├─ web/games/*.js       每款遊戲一個 GameDefinition（規則 + 畫面字串）
+                          ├─ web/games/shared.js  多款遊戲共用：回合標籤、最高分結算、平手加賽、目標列
                           ├─ web/engine.js        入口：匯出核心並註冊所有遊戲
                           ├─ web/session.js       進行中的一局存在 localStorage，重新整理可接續
                           ├─ web/queue.js         排隊擂台（勝者續打、名人堂）
                           ├─ web/stats.js         戰績與排行榜（本機 + 橋接 SQLite）
-                          └─ web/app.js           畫面渲染 + 模擬鏢盤 + 音效 + 連線
+                          ├─ web/match-log.js     戰績存檔與同步到橋接
+                          ├─ web/ui/*.js          DOM 小工具、音效
+                          └─ web/app.js           畫面渲染 + 模擬鏢盤 + 把以上接起來
 tests/                   引擎單元測試（node --test）
 e2e/                     畫面煙霧測試（Playwright，模擬鏢盤）
 bridge/tests/            橋接測試（pytest）
@@ -60,7 +63,8 @@ bridge/tests/            橋接測試（pytest）
 
 1. 在 `web/games/` 新增檔案，`registerGame({...})` 實作 `GameDefinition`（見 `web/engine/types.js`）：
    `init`、`onDart`，需要時加 `onTurnStart` / `onTurnEnd` / `onRoundEnd` / `onEvent`，以及 `ranking`、`view`。
-   回合推進、換人、Undo、淘汰跳過都由核心處理，遊戲不用重寫。
+   回合推進、換人、Undo、淘汰跳過都由核心處理，遊戲不用重寫；
+   常見規則（固定回合最高分勝、平手加賽、`ROUND n / m` 標籤、目標列）用 `web/games/shared.js`。
 2. 在 `web/engine.js` import 該檔。
 3. 在 `tests/` 用事件序列寫單元測試（`tests/helpers.mjs` 有 `hit` / `turn` / `play`）。
 

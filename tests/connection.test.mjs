@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked, defaultBridgeUrl,
+  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked, defaultBridgeUrl, isBoardSegment,
 } from '../web/board/connection.js';
 import { SEGMENT_MAP, decodeGranboard, describeSignal, ALL_SEGMENT_KEYS } from '../web/board/granboard.js';
 
@@ -98,4 +98,16 @@ test('board test screen: every signal is named, inner and outer singles apart, u
   assert.equal(describeSignal('', { section: 5, segType: 'double' }).label, '雙倍 5（D5）');
   assert.equal(describeSignal('', { section: 5, segType: '"]x' }).kind, 'unknown');
   assert.equal(describeSignal('', { section: 30, segType: 'single' }).kind, 'unknown');
+});
+
+test('isBoardSegment: only real segments from the wire', () => {
+  assert.equal(isBoardSegment(20, 'triple'), true);
+  assert.equal(isBoardSegment(1, 'single'), true);
+  assert.equal(isBoardSegment(25, 'double'), true);
+  assert.equal(isBoardSegment(25, 'triple'), false);
+  assert.equal(isBoardSegment(0, 'single'), false);
+  assert.equal(isBoardSegment(21, 'single'), false);
+  assert.equal(isBoardSegment(2.5, 'single'), false);
+  assert.equal(isBoardSegment('20', 'single'), false);
+  assert.equal(isBoardSegment(20, 'miss'), false);
 });
