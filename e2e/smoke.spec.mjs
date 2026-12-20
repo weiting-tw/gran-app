@@ -3,15 +3,19 @@ import { test, expect } from '@playwright/test';
 // Sim board paths per number (BOARD_ORDER, 20 first): double, outer single, triple, inner single.
 const T20 = 2;
 
+/** uncaught page errors per test page */
+const pageErrors = new WeakMap();
+
 test.beforeEach(async ({ page }) => {
+  /** @type {string[]} */
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.errors = errors;
+  pageErrors.set(page, errors);
   await page.goto('/');
 });
 
 test.afterEach(async ({ page }) => {
-  expect(page.errors, 'uncaught page errors').toEqual([]);
+  expect(pageErrors.get(page), 'uncaught page errors').toEqual([]);
 });
 
 /** @param {import('@playwright/test').Page} page @param {number} index */
@@ -105,7 +109,7 @@ test('Balloon Pop: fill the balloon, bull opens the target picker', async ({ pag
   await page.click('#setup-start');
 
   const banner = await page.locator('#banner').textContent();
-  const fill = Number(banner.match(/(\d+)\s*$/)[1]);
+  const fill = Number(/(\d+)\s*$/.exec(banner ?? '')?.[1]);
   await simHit(page, pathFor(fill, 2)); // triple: +30
   await expect(page.locator('#players .pscore').first()).toHaveText('40');
   await expect(page.locator('#players .meter-fill')).toHaveCount(3);
@@ -290,7 +294,9 @@ test('connection settings: bad bridge address gets a clear hint, sim mode needs 
 });
 
 // Screens attached to the CI run (artifact "ui-screenshots") for the PR template's before/after shots.
-for (const [w, h, name] of [[1280, 720, '720p'], [1920, 1080, '1080p'], [360, 740, 'phone'], [740, 360, 'phone-landscape'], [820, 1180, 'tablet']]) {
+/** @type {[number, number, string][]} */
+const SHOT_SIZES = [[1280, 720, '720p'], [1920, 1080, '1080p'], [360, 740, 'phone'], [740, 360, 'phone-landscape'], [820, 1180, 'tablet']];
+for (const [w, h, name] of SHOT_SIZES) {
   test(`screenshots ${name}: menu, game and connection settings`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.screenshot({ path: `e2e-screenshots/menu-${name}.png` });

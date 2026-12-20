@@ -12,7 +12,10 @@ import {
 
 const store = window.localStorage;
 
+/** @param {string} s @returns {any} the element (UI code trusts its own markup) */
 const $ = (s) => document.querySelector(s);
+/** @param {string} s @returns {any[]} */
+const $$ = (s) => [...document.querySelectorAll(s)];
 const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board'];
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
@@ -22,7 +25,7 @@ function show(name) {
 let audio = null;
 function beep(freq, dur = 0.12, delay = 0) {
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio = audio || new (window.AudioContext || /** @type {any} */ (window).webkitAudioContext)();
     const t = audio.currentTime + delay;
     const o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = freq; o.type = 'square';
@@ -70,11 +73,11 @@ function syncSetup() {
     ? selectedStartScore + ' 倒扣賽'
     : `${def.name.en} ${def.name.zh}`;
   // option rows declare which games they belong to: data-games="countup 501"
-  document.querySelectorAll('#screen-setup [data-games]').forEach((row) => {
+  $$('#screen-setup [data-games]').forEach((row) => {
     row.hidden = !row.dataset.games.split(' ').includes(selectedGame);
   });
   playerCount = Math.min(def.players.max, Math.max(def.players.min, playerCount));
-  document.querySelectorAll('#player-count button').forEach((b) => {
+  $$('#player-count button').forEach((b) => {
     const n = Number(b.dataset.count);
     b.hidden = n > def.players.max || n < def.players.min;
     b.classList.toggle('sel', n === playerCount);
@@ -82,35 +85,35 @@ function syncSetup() {
   renderNameInputs();
 }
 
-document.querySelectorAll('button.game-card[data-game]').forEach((card) => {
+$$('button.game-card[data-game]').forEach((card) => {
   card.addEventListener('click', () => {
     selectedGame = card.dataset.game;
     syncSetup();
     show('setup');
   });
 });
-document.querySelectorAll('#player-count button').forEach((btn) => {
+$$('#player-count button').forEach((btn) => {
   btn.addEventListener('click', () => {
     playerCount = Number(btn.dataset.count);
     syncSetup();
   });
 });
-document.querySelectorAll('#rounds button').forEach((btn) => {
+$$('#rounds button').forEach((btn) => {
   btn.addEventListener('click', () => {
     selectedRounds = Number(btn.dataset.rounds);
-    document.querySelectorAll('#rounds button').forEach((b) => b.classList.toggle('sel', b === btn));
+    $$('#rounds button').forEach((b) => b.classList.toggle('sel', b === btn));
   });
 });
-document.querySelectorAll('#start-score button').forEach((btn) => {
+$$('#start-score button').forEach((btn) => {
   btn.addEventListener('click', () => {
     selectedStartScore = Number(btn.dataset.score);
-    document.querySelectorAll('#start-score button').forEach((b) => b.classList.toggle('sel', b === btn));
+    $$('#start-score button').forEach((b) => b.classList.toggle('sel', b === btn));
     syncSetup();
   });
 });
 $('#setup-back').addEventListener('click', () => show('menu'));
 $('#setup-start').addEventListener('click', () => {
-  const names = [...document.querySelectorAll('#name-inputs input')].map((i) => i.value.trim());
+  const names = [...$$('#name-inputs input')].map((i) => i.value.trim());
   lastConfig = {
     game: selectedGame,
     players: names,
@@ -308,15 +311,17 @@ function renderPlayers(view) {
   }
   state.players.forEach((p, i) => {
     const div = /** @type {HTMLElement} */ (box.children[i]);
+    /** @param {string} sel @returns {HTMLElement} */
+    const part = (sel) => /** @type {HTMLElement} */ (div.querySelector(sel));
     const isCurrent = i === state.current && state.phase !== 'gameEnd';
     div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '');
-    div.querySelector('.pn').textContent = p.name;
+    part('.pn').textContent = p.name;
     const badge = view.badge ? view.badge(p, state) : '';
-    div.querySelector('.badge').textContent = badge ? ' ' + badge : '';
+    part('.badge').textContent = badge ? ' ' + badge : '';
     const fill = div.querySelector('.meter-fill');
-    if (fill) fill.style.transform = `scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})`;
-    div.querySelector('.pscore').textContent = String(view.score(p, state));
-    div.querySelector('.psub').textContent = p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent);
+    if (fill instanceof HTMLElement) fill.style.transform = `scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})`;
+    part('.pscore').textContent = String(view.score(p, state));
+    part('.psub').textContent = p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent);
   });
 }
 
@@ -469,6 +474,8 @@ const QUEUE_KEY = 'granboard.queue.v1';
 const QUEUE_NEXT_SECONDS = 8;
 /** @type {import('./queue.js').QueueState | null} */
 let queue = null;
+/** the running queue (only called where one is running) */
+const Q = () => /** @type {import('./queue.js').QueueState} */ (queue);
 let queueDraft = []; // names registered before the session starts
 let queueGame = 'countup';
 let queueCountdown = null;
@@ -482,15 +489,15 @@ function saveQueue() {
 try { queue = JSON.parse(store.getItem(QUEUE_KEY) || 'null'); } catch { queue = null; }
 if (queue !== null && !isQueue(queue)) { queue = null; saveQueue(); } // corrupt save: start fresh
 
-const isQueueMatch = (s) => !!(queue && s && s.config.options.queueMatch === queue.matchNo);
+const isQueueMatch = (s) => !!(queue && s && s.config.options.queueMatch === Q().matchNo);
 
 function startQueueMatch() {
   if (!queue) return;
   clearTimeout(queueCountdown);
   lastConfig = {
-    game: queue.match.game,
-    players: stageNames(queue),
-    options: { ...queue.match.options, queueMatch: queue.matchNo },
+    game: Q().match.game,
+    players: stageNames(Q()),
+    options: { ...queue.match.options, queueMatch: Q().matchNo },
   };
   startGame(lastConfig);
 }
@@ -502,10 +509,10 @@ function recordQueueResult() {
   if (!isQueueMatch(state)) return null;
   if (queueRecordedSeed === state.config.options.seed) return queueRecordedWinner;
   const winnerIdx = state.winnerIds.map((id) => state.players.findIndex((p) => p.id === id));
-  queue = recordResult(queue, winnerIdx);
+  queue = recordResult(Q(), winnerIdx);
   saveQueue();
   queueRecordedSeed = state.config.options.seed;
-  queueRecordedWinner = contender(queue, queue.lastWinner).name;
+  queueRecordedWinner = contender(Q(), /** @type {string} */ (Q().lastWinner)).name;
   return queueRecordedWinner;
 }
 
@@ -517,11 +524,11 @@ function renderQueueNext(winnerName) {
   $('#result-again').hidden = active;
   clearTimeout(queueCountdown);
   if (!active) return;
-  const w = contender(queue, queue.lastWinner);
-  const rested = queue.restedChampion
+  const w = contender(Q(), /** @type {string} */ (Q().lastWinner));
+  const rested = Q().restedChampion
     ? `${w.name} 連勝 ${REST_STREAK} 場進名人堂，下場休息！`
     : `${w.name} 守住擂台（連勝 ${w.streak}）${w.streak >= 3 ? ' 👑' : ''}`;
-  const [a, b] = stageNames(queue);
+  const [a, b] = stageNames(Q());
   $('#queue-next-text').textContent = `${rested} · 下一場：${a} vs ${b}`;
   let left = QUEUE_NEXT_SECONDS;
   const tick = () => {
@@ -536,9 +543,9 @@ function renderQueueNext(winnerName) {
 function renderQueueStrip() {
   const strip = $('#queue-strip');
   if (!isQueueMatch(state)) { strip.hidden = true; return; }
-  const holder = contender(queue, queue.stage[0]);
-  const line = queue.queue.map((id) => contender(queue, id).name).join(' → ') || '（沒人排隊）';
-  strip.textContent = `擂台第 ${queue.matchNo} 場 · ${crowned(queue) ? '👑 ' : ''}${holder.name}`
+  const holder = contender(Q(), Q().stage[0]);
+  const line = Q().queue.map((id) => contender(Q(), id).name).join(' → ') || '（沒人排隊）';
+  strip.textContent = `擂台第 ${Q().matchNo} 場 · ${crowned(Q()) ? '👑 ' : ''}${holder.name}`
     + `${holder.streak ? `（連勝 ${holder.streak}）` : ''} · 排隊：${line}`;
   strip.hidden = false;
 }
@@ -552,20 +559,20 @@ function renderQueueScreen() {
   const inSession = !!queue;
   $('#queue-setup').hidden = inSession;
   $('#queue-end').hidden = !inSession;
-  $('#queue-start').textContent = inSession ? `開始第 ${queue.matchNo} 場` : '開始擂台';
+  $('#queue-start').textContent = inSession ? `開始第 ${Q().matchNo} 場` : '開始擂台';
   const roster = $('#queue-roster');
   roster.innerHTML = '';
   /** @type {{ id: string, name: string, tag: string }[]} */
   let rows;
   if (inSession) {
-    const [h, c] = queue.stage;
-    const holder = contender(queue, h);
+    const [h, c] = Q().stage;
+    const holder = contender(Q(), h);
     rows = [
-      { id: h, name: holder.name, tag: `擂主${holder.streak ? '・連勝 ' + holder.streak : ''}${crowned(queue) ? ' 👑' : ''}` },
-      { id: c, name: contender(queue, c).name, tag: '挑戰者' },
-      ...queue.queue.map((id, i) => ({ id, name: contender(queue, id).name, tag: `排隊 ${i + 1}` })),
+      { id: h, name: holder.name, tag: `擂主${holder.streak ? '・連勝 ' + holder.streak : ''}${crowned(Q()) ? ' 👑' : ''}` },
+      { id: c, name: contender(Q(), c).name, tag: '挑戰者' },
+      ...Q().queue.map((id, i) => ({ id, name: contender(Q(), id).name, tag: `排隊 ${i + 1}` })),
     ];
-    const fame = queue.hallOfFame.map((f) => `${f.name}（${f.streak} 連勝）`).join('、');
+    const fame = Q().hallOfFame.map((f) => `${f.name}（${f.streak} 連勝）`).join('、');
     $('#queue-stage').textContent = fame ? `名人堂：${fame}` : '';
   } else {
     rows = queueDraft.map((name, i) => ({ id: String(i), name, tag: i < 2 ? '先上場' : `排隊 ${i - 1}` }));
@@ -579,27 +586,27 @@ function renderQueueScreen() {
     del.className = 'small-btn';
     del.textContent = '移除';
     del.addEventListener('click', () => {
-      if (inSession) { queue = removeContender(queue, r.id); saveQueue(); } else queueDraft.splice(Number(r.id), 1);
+      if (inSession) { queue = removeContender(Q(), r.id); saveQueue(); } else queueDraft.splice(Number(r.id), 1);
       renderQueueScreen();
     });
     div.appendChild(del);
     roster.appendChild(div);
   }
-  const count = inSession ? queue.roster.length : queueDraft.length;
+  const count = inSession ? Q().roster.length : queueDraft.length;
   $('#queue-start').disabled = count < MIN_PLAYERS;
 }
 
 $('#open-queue').addEventListener('click', openQueueScreen);
-document.querySelectorAll('#queue-game button').forEach((btn) => {
+$$('#queue-game button').forEach((btn) => {
   btn.addEventListener('click', () => {
     queueGame = btn.dataset.game;
-    document.querySelectorAll('#queue-game button').forEach((b) => b.classList.toggle('sel', b === btn));
+    $$('#queue-game button').forEach((b) => b.classList.toggle('sel', b === btn));
   });
 });
 function addQueueName() {
   const name = $('#queue-name').value.trim();
   if (!name) return;
-  if (queue) { queue = addContender(queue, name); saveQueue(); } else queueDraft.push(name);
+  if (queue) { queue = addContender(Q(), name); saveQueue(); } else queueDraft.push(name);
   $('#queue-name').value = '';
   renderQueueScreen();
 }
@@ -621,8 +628,8 @@ $('#queue-next-go').addEventListener('click', startQueueMatch);
 $('#queue-roster-btn').addEventListener('click', () => { clearTimeout(queueCountdown); openQueueScreen(); });
 $('#queue-end').addEventListener('click', () => {
   if (!queue) return;
-  const final = standings(queue);
-  const fame = queue.hallOfFame.map((f) => `${f.name}（${f.streak} 連勝）`).join('、');
+  const final = standings(Q());
+  const fame = Q().hallOfFame.map((f) => `${f.name}（${f.streak} 連勝）`).join('、');
   queue = null;
   saveQueue();
   $('#result-title').textContent = '👑 擂台總結';
@@ -663,6 +670,7 @@ function buildSimBoard() {
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 200 200');
+  /** @type {[number, number, import('./engine/types.js').SegType][]} */
   const rings = [ // [r0, r1, segType]
     [88, 98, 'double'], [58, 88, 'single'], [48, 58, 'triple'], [18, 48, 'single'],
   ];
@@ -678,15 +686,17 @@ function buildSimBoard() {
     }
     const label = document.createElementNS(NS, 'text');
     const a = i * Math.PI / 10;
-    label.setAttribute('x', 100 + 93 * Math.sin(a));
-    label.setAttribute('y', 100 - 93 * Math.cos(a) + 4);
+    label.setAttribute('x', String(100 + 93 * Math.sin(a)));
+    label.setAttribute('y', String(100 - 93 * Math.cos(a) + 4));
     label.setAttribute('text-anchor', 'middle');
-    label.textContent = num;
+    label.textContent = String(num);
     svg.appendChild(label);
   });
-  for (const [r, segType, fill] of [[18, 'single', '#2e7d32'], [9, 'double', '#c62828']]) {
+  /** @type {[number, import('./engine/types.js').SegType, string][]} */
+  const bulls = [[18, 'single', '#2e7d32'], [9, 'double', '#c62828']];
+  for (const [r, segType, fill] of bulls) {
     const c = document.createElementNS(NS, 'circle');
-    c.setAttribute('cx', 100); c.setAttribute('cy', 100); c.setAttribute('r', r);
+    c.setAttribute('cx', '100'); c.setAttribute('cy', '100'); c.setAttribute('r', String(r));
     c.setAttribute('fill', fill);
     c.addEventListener('click', () => dispatch({ kind: 'hit', segment: makeSegment(25, segType) }));
     svg.appendChild(c);
@@ -842,8 +852,9 @@ async function connectBluetooth() {
       onConnection: (c) => onBoardConnection(c, `鏢板已連線（藍牙：${btBoard ? btBoard.name : 'GranBoard'}）`),
     });
     onBoardConnection(true, `鏢板已連線（藍牙：${btBoard.name}）`);
-  } catch (err) {
+  } catch (e) {
     btBoard = null;
+    const err = /** @type {any} */ (e);
     const cancelled = err && err.name === 'NotFoundError';
     setStatus(cancelled ? '藍牙未連線，點這裡連線' : '藍牙連線失敗，點這裡重試', false);
     $('#conn-hint').textContent = cancelled
@@ -854,7 +865,7 @@ async function connectBluetooth() {
 
 function renderConnPanel() {
   const { mode, bridgeUrl } = connection;
-  for (const b of document.querySelectorAll('#conn-modes button')) {
+  for (const b of $$('#conn-modes button')) {
     b.classList.toggle('selected', b.dataset.mode === mode);
   }
   $('#conn-bt').hidden = mode !== 'bluetooth';
@@ -881,7 +892,7 @@ function openConnPanel() { $('#conn-hint').textContent = ''; renderConnPanel(); 
 $('#conn-open').addEventListener('click', openConnPanel);
 $('#board-status').addEventListener('click', openConnPanel);
 $('#conn-close').addEventListener('click', () => { $('#conn').hidden = true; });
-for (const b of document.querySelectorAll('#conn-modes button')) {
+for (const b of $$('#conn-modes button')) {
   b.addEventListener('click', () => {
     connection = { ...connection, mode: /** @type {any} */ (b.dataset.mode) };
     saveConnection(store, connection);

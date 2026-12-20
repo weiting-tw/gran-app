@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noImplicitAny": false },
+  "include": ["web/app.js", "e2e/**/*.mjs", "playwright.config.mjs"]
+}

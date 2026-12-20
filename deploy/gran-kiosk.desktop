@@ -1,0 +1,8 @@
+[Desktop Entry]
+# Desktop autostart: opens the arcade full screen after the Pi logs in to the desktop.
+# Install: mkdir -p ~/.config/autostart && cp deploy/gran-kiosk.desktop ~/.config/autostart/
+# On Raspberry Pi OS Bookworm the browser command is `chromium` (older images: `chromium-browser`).
+Type=Application
+Name=GranBoard Arcade kiosk
+Exec=sh -c 'sleep 5; exec chromium --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --autoplay-policy=no-user-gesture-required http://localhost:8000'
+X-GNOME-Autostart-enabled=true

@@ -12,7 +12,7 @@
 <body>
 <header>
   <div id="logo">🎯 GranBoard Arcade</div>
-  <div id="board-status" class="status off">鏢板未連線</div>
+  <div id="board-status" class="status off" role="button" tabindex="0" aria-live="polite">鏢板未連線</div>
   <button id="conn-open" class="small-btn">⚙ 連線設定</button>
   <button id="sim-toggle" class="small-btn">模擬鏢盤：開</button>
 </header>
@@ -161,7 +161,7 @@
  <div id="game-main">
   <div id="game-top">
     <span id="round-label">ROUND 1 / 8</span>
-    <span id="announce"></span>
+    <span id="announce" aria-live="assertive"></span>
     <button id="btn-pause" class="small-btn" hidden>⏸ 暫停</button>
     <button id="game-quit" class="small-btn">結束</button>
   </div>
@@ -171,7 +171,7 @@
   <table id="game-table" hidden></table>
   <div id="turn-bar">
     <div id="darts"></div>
-    <div id="hint"></div>
+    <div id="hint" aria-live="polite"></div>
   </div>
   <div class="actions">
     <button id="btn-miss" class="big-btn">MISS 脫靶</button>
@@ -204,7 +204,7 @@
 
 <!-- 選人（吹氣球攻擊等） -->
 <div id="picker" hidden>
-  <div class="picker-box">
+  <div class="picker-box" role="dialog" aria-modal="true" aria-labelledby="picker-prompt">
     <div id="picker-prompt"></div>
     <div id="picker-options"></div>
   </div>
@@ -212,7 +212,7 @@
 
 <!-- 鏢板斷線：凍結畫面，分數已存 -->
 <div id="freeze" hidden>
-  <div class="freeze-box">
+  <div class="freeze-box" role="alertdialog" aria-modal="true" aria-labelledby="freeze-title">
     <div id="freeze-title" class="freeze-title">鏢板斷線</div>
     <p>分數已保存，鏢板重新連上後會自動繼續。</p>
     <button id="freeze-continue" class="big-btn ghost">先用觸控繼續</button>

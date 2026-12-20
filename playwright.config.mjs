@@ -9,8 +9,14 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     viewport: { width: 1280, height: 720 }, // Pi kiosk baseline
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } }],
+  projects: [
+    { name: 'chromium', testIgnore: /touch\.spec/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } },
+    // real taps on a phone-sized touch screen, plus a fake bridge for disconnect / reconnect
+    { name: 'touch', testMatch: /touch\.spec/, use: { ...devices['Pixel 7'] } },
+  ],
   webServer: {
     command: 'python3 -m http.server 4173 --bind 127.0.0.1 -d web',
     url: 'http://127.0.0.1:4173',
