@@ -48,7 +48,7 @@ export function loadHistory(store) {
   try {
     const list = JSON.parse(store.getItem(STATS_KEY) || '[]');
     return Array.isArray(list) ? list.filter(isRecord) : [];
-  } catch (_) {
+  } catch {
     return [];
   }
 }
@@ -57,7 +57,7 @@ export function loadHistory(store) {
 export function saveHistory(store, list) {
   try {
     store.setItem(STATS_KEY, JSON.stringify(list.slice(-MAX_LOCAL)));
-  } catch (_) { /* storage full: drop silently, the bridge still has it */ }
+  } catch { /* storage full: drop silently, the bridge still has it */ }
 }
 
 /** Add (or replace by id) a record. @param {MatchRecord[]} list @param {MatchRecord} rec */
