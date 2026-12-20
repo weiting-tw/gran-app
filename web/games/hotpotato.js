@@ -6,12 +6,25 @@ import { rng, randInt } from '../engine/random.js';
 /** @typedef {import('../engine/types.js').TurnContext} TurnContext */
 /** @typedef {import('../engine/types.js').Player} Player */
 
-const SHRINK_MS = 15_000;   // each new bomb round is 15s shorter
-const MIN_FUSE_MS = 45_000;
-const HEARTBEAT_MS = 10_000;
+// The bomb counts throwing turns, not seconds (pulling darts and walking up eat no fuse).
+// One turn = one player's three darts. Nobody sees how many turns are left; only the
+// last turn has a heartbeat. Each new bomb's range is one turn shorter (GDD-7).
+const FIRST_FUSE = { min: 4, max: 7 };
+const MIN_FUSE = 2;
 
-/** GDD: 90-150s depending on players. @param {number} players */
-export const fuseFor = (players) => Math.min(150, Math.max(90, players * 25)) * 1000;
+/** Hidden fuse range of bomb number `bomb` (1, 2, ...). @param {number} bomb */
+export function fuseRange(bomb) {
+  const shrink = Math.max(0, bomb - 1);
+  const min = Math.max(MIN_FUSE, FIRST_FUSE.min - shrink);
+  const max = Math.max(min + 1, FIRST_FUSE.max - shrink);
+  return { min, max };
+}
+
+/** Draw bomb `bomb`'s fuse from the seed: same game, same fuses (undo / resume). @param {GameState} s @param {number} bomb */
+function drawFuse(s, bomb) {
+  const { min, max } = fuseRange(bomb);
+  return randInt(rng(s.config.options.seed, 0x407, bomb, 0xf05e), min, max);
+}
 
 /** @param {GameState} s */
 const holder = (s) => /** @type {Player} */ (s.players.find((p) => p.id === s.g.holder));
@@ -47,7 +60,7 @@ function pass(s, toId, ctx) {
   ctx.endTurn();
 }
 
-/** The fuse ran out: the holder is out; next bomb or game over. @param {GameState} s @param {TurnContext} ctx */
+/** The fuse ran out at the end of a turn: the holder is out; next bomb or game over. @param {GameState} s @param {TurnContext} ctx */
 function explode(s, ctx) {
   const out = holder(s);
   s.g.outCount++;
@@ -61,18 +74,12 @@ function explode(s, ctx) {
     ctx.emit({ kind: 'announce', text: `${alive[0]?.name ?? ''} 存活！` });
     return;
   }
-  // new bomb round, shorter fuse, random holder among survivors
+  // new bomb, shorter hidden fuse, random holder among survivors
   s.g.bombRound++;
-  s.g.fuse = Math.max(MIN_FUSE_MS, s.g.fuse - SHRINK_MS);
-  s.g.timeLeft = s.g.fuse;
+  s.g.turnsLeft = drawFuse(s, s.g.bombRound);
   const next = rng(s.config.options.seed, 0x407, s.g.bombRound, 0x5eed);
   s.g.holder = alive[randInt(next, 0, alive.length - 1)].id;
   s.g.target = newTarget(s, 0, s.g.target);
-  // the thrower blew up mid-turn: their turn is over
-  if (s.players[s.current].eliminated) {
-    if (s.phase === 'selectTarget') s.phase = 'aiming';
-    ctx.endTurn();
-  }
 }
 
 /** @param {GameState} s */
@@ -90,8 +97,7 @@ export default registerGame({
     s.g.bombRound = 1;
     s.g.passes = 0;
     s.g.outCount = 0;
-    s.g.fuse = fuseFor(s.players.length);
-    s.g.timeLeft = s.g.fuse;
+    s.g.turnsLeft = drawFuse(s, 1);
     const next = rng(s.config.options.seed, 0x407, 0);
     s.g.holder = s.players[randInt(next, 0, s.players.length - 1)].id;
     s.g.target = newTarget(s, 0);
@@ -115,21 +121,16 @@ export default registerGame({
     pass(s, ev.playerId, ctx);
   },
 
-  // `ms` can span several seconds (folded ticks on replay): run them in order,
-  // so an explosion part-way through starts the next bomb with the rest
-  onTick(s, ms, ctx) {
-    let left = ms;
-    while (left > 0 && s.phase !== 'gameEnd') {
-      const step = Math.min(left, s.g.timeLeft);
-      const before = s.g.timeLeft;
-      s.g.timeLeft -= step;
-      left -= step;
-      if (s.g.timeLeft > 0) {
-        if (s.g.timeLeft <= HEARTBEAT_MS && before > 0) ctx.emit({ kind: 'sound', id: 'heartbeat' });
-        continue;
-      }
-      explode(s, ctx);
-    }
+  // the bomb's last turn: only the heartbeat gives it away
+  onTurnStart(s, ctx) {
+    if (s.g.turnsLeft === 1) ctx.emit({ kind: 'sound', id: 'heartbeat' });
+  },
+
+  // every finished turn (passing or not) burns one turn of the fuse; at zero,
+  // whoever holds the bomb right now is out
+  onTurnEnd(s, ctx) {
+    s.g.turnsLeft--;
+    if (s.g.turnsLeft <= 0) explode(s, ctx);
   },
 
   ranking: (s) =>
@@ -138,15 +139,13 @@ export default registerGame({
   view: {
     title: () => 'Hot Potato',
     roundLabel: (s) => `第 ${s.g.bombRound} 顆炸彈`,
-    banner: (s) => {
-      const sec = Math.ceil(s.g.timeLeft / 1000);
-      return `💣 ${holder(s).name} · ${sec} 秒 · 指定區 ${s.g.target === 25 ? 'BULL' : s.g.target}`;
-    },
+    banner: (s) => `💣 ${holder(s).name} · 指定區 ${s.g.target === 25 ? 'BULL' : s.g.target}`
+      + (s.g.turnsLeft === 1 && s.phase !== 'gameEnd' ? ' · 💓 隨時會爆！' : ''),
     score: (p, s) => (p.eliminated ? '出局' : p.id === s.g.holder ? '💣' : '安全'),
     badge: (p, s) => (p.id === s.g.holder && !p.eliminated ? '💣' : ''),
     sub: (p, s, isCurrent) =>
       isCurrent && p.id === s.g.holder ? '打中指定區把炸彈丟出去！' : isCurrent ? '你不是持有者，這輪投好玩的' : '',
-    hint: () => '持有者打中指定區就傳給下一位；Double / Triple 可指定傳給任何人；倒數歸零持有者出局',
+    hint: () => '持有者打中指定區就傳給下一位；Double / Triple 可指定傳給任何人；炸彈會在某一回合結束時爆炸，爆時拿著的人出局',
     resultScore: (p) => (p.outOrder ? `第 ${p.outOrder} 個出局` : '存活'),
     selectTarget: {
       prompt: () => '把炸彈丟給誰？',

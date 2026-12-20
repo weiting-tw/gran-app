@@ -189,26 +189,38 @@ test('Steal: a triple robs the richest opponent', async ({ page }) => {
   await expect(page.locator('#players .pscore').nth(1)).toHaveText('140');
 });
 
-test('Hot Potato: countdown runs and can be paused', async ({ page }) => {
+test('Hot Potato: the bomb counts turns, not seconds; nothing shows how many are left', async ({ page }) => {
   await page.click('button.game-card[data-game="hotpotato"]');
   await expect(page.locator('#player-count button[data-count="2"]')).toBeHidden(); // min 3
   await page.click('#player-count button[data-count="3"]');
   await page.click('#setup-start');
-  await expect(page.locator('#banner')).toContainText('90 秒');
-  await expect(page.locator('#banner')).toContainText(/8[0-9] 秒/, { timeout: 5000 });
-  await page.click('#btn-pause');
-  await expect(page.locator('#round-label')).toContainText('暫停中');
-  await page.click('#btn-pause');
-  await expect(page.locator('#round-label')).not.toContainText('暫停中');
+  await expect(page.locator('#banner')).toContainText('指定區');
+  await expect(page.locator('#banner')).not.toContainText('秒');
+  await expect(page.locator('#btn-pause'), 'no clock, so nothing to pause').toBeHidden();
+  // play turns of misses until somebody blows up
+  for (let i = 0; i < 8 && (await page.locator('.player.out').count()) === 0; i++) {
+    for (let d = 0; d < 3; d++) await pressMiss(page);
+    await page.click('#btn-change');
+  }
+  await expect(page.locator('.player.out')).toHaveCount(1);
 });
 
-test('Chaos: the round rule card is shown', async ({ page }) => {
+test('Chaos: the rule card stays face down, hints come dart by dart, the card turns over after everyone threw', async ({ page }) => {
   await page.click('button.game-card[data-game="chaos"]');
   await page.click('#player-count button[data-count="2"]');
   await page.click('#setup-start');
-  await expect(page.locator('#banner')).toContainText('🃏');
-  await expect(page.locator('#round-label')).toHaveText('ROUND 1 / 6');
+  await expect(page.locator('#banner')).toContainText('本回合規則：？');
+  await pressMiss(page);
+  await expect(page.locator('#banner')).toContainText('提示：');
+  await pressMiss(page);
+  await pressMiss(page);
+  await expect(page.locator('#hint')).toContainText('翻牌後公布');
+  await page.click('#btn-change');
+  for (let d = 0; d < 3; d++) await pressMiss(page);
+  await expect(page.locator('#banner')).not.toContainText('？');
 });
+
+
 
 test('finished games land on the leaderboard (no bridge: local history)', async ({ page }) => {
   await page.click('button.game-card[data-game="countup"]');

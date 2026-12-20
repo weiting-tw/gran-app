@@ -299,7 +299,8 @@ function render() {
     hint.textContent = `還有 ${3 - state.darts.length} 鏢沒投，再按一次換人確認（沒投的算 Miss）`;
   } else if (state.phase === 'turnEnd') {
     const lt = state.lastTurn;
-    hint.textContent = lt
+    const custom = view.turnEndText ? view.turnEndText(state) : '';
+    hint.textContent = custom ? `${custom} — 拔鏢後按換人（或鏢板 RESET 鍵）` : lt
       ? `${state.players.find((p) => p.id === lt.playerId)?.name ?? ''} 本回合 ${lt.bust ? 'BUST 作廢' : lt.total + ' 分'} — 拔鏢後按換人（或鏢板 RESET 鍵）`
       : '';
   } else if (state.phase === 'aiming' && view.hint) {
