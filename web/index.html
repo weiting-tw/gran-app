@@ -12,9 +12,11 @@
 <body>
 <header>
   <div id="logo">🎯 GranBoard Arcade</div>
-  <div id="board-status" class="status off" role="button" tabindex="0" aria-live="polite">鏢板未連線</div>
-  <button id="conn-open" class="small-btn">⚙ 連線設定</button>
-  <button id="sim-toggle" class="small-btn">模擬鏢盤：開</button>
+  <button id="conn-open" class="conn-chip" aria-label="鏢板連線設定">
+    <span id="board-dot" class="dot off" aria-hidden="true"></span>
+    <span id="board-short">未連線</span>
+    <span class="gear" aria-hidden="true">⚙</span>
+  </button>
 </header>
 
 <!-- 待機 / 選遊戲 -->
@@ -222,6 +224,7 @@
 <div id="conn" hidden>
   <div class="conn-box" role="dialog" aria-labelledby="conn-title">
     <div id="conn-title" class="conn-title">鏢板連線</div>
+    <div id="board-status" class="status off" aria-live="polite">鏢板未連線</div>
     <div id="conn-modes">
       <button class="small-btn" data-mode="bluetooth">藍牙直連</button>
       <button class="small-btn" data-mode="bridge">Pi 橋接</button>
@@ -239,6 +242,9 @@
       </div>
     </div>
     <p id="conn-hint" aria-live="polite"></p>
+    <label class="check-row conn-sim">
+      <input type="checkbox" id="sim-show" checked> 對戰畫面顯示模擬鏢盤（點區塊就能記分）
+    </label>
     <button id="conn-close" class="big-btn ghost">關閉</button>
   </div>
 </div>

@@ -734,9 +734,9 @@ let simChosen = false;
 function setSim(on) {
   simOn = on;
   document.body.classList.toggle('sim-off', !simOn);
-  $('#sim-toggle').textContent = '模擬鏢盤：' + (simOn ? '開' : '關');
+  $('#sim-show').checked = simOn;
 }
-$('#sim-toggle').addEventListener('click', () => { simChosen = true; setSim(!simOn); });
+$('#sim-show').addEventListener('change', () => { simChosen = true; setSim($('#sim-show').checked); });
 
 // ---------- board disconnect: freeze the game, scores are already saved
 let boardConnected = false;
@@ -776,10 +776,14 @@ let bridgeGen = 0; // bumps on every switch so an old socket never reconnects
 /** @type {{ name: string, disconnect: () => void } | null} */
 let btBoard = null;
 
+/** Full status in the settings panel; the header only shows a dot and a word or two. */
 function setStatus(text, on) {
   const el = $('#board-status');
   el.textContent = text;
   el.className = 'status ' + (on ? 'on' : 'off');
+  $('#board-dot').className = 'dot ' + (on ? 'on' : 'off');
+  $('#board-short').textContent = on ? '已連線' : connection.mode === 'sim' ? '模擬' : '未連線';
+  $('#conn-open').title = text;
 }
 
 function onBoardConnection(connected, label) {
@@ -913,10 +917,6 @@ function renderConnPanel() {
 
 function openConnPanel() { $('#conn-hint').textContent = ''; renderConnPanel(); $('#conn').hidden = false; }
 $('#conn-open').addEventListener('click', openConnPanel);
-$('#board-status').addEventListener('click', openConnPanel);
-$('#board-status').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConnPanel(); }
-});
 $('#conn-close').addEventListener('click', () => { $('#conn').hidden = true; });
 for (const b of $$('#conn-modes button')) {
   b.addEventListener('click', () => {
