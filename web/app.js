@@ -891,6 +891,9 @@ function renderConnPanel() {
 function openConnPanel() { $('#conn-hint').textContent = ''; renderConnPanel(); $('#conn').hidden = false; }
 $('#conn-open').addEventListener('click', openConnPanel);
 $('#board-status').addEventListener('click', openConnPanel);
+$('#board-status').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openConnPanel(); }
+});
 $('#conn-close').addEventListener('click', () => { $('#conn').hidden = true; });
 for (const b of $$('#conn-modes button')) {
   b.addEventListener('click', () => {
