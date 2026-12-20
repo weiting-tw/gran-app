@@ -11,6 +11,7 @@ export default registerGame({
   category: 'classic',
   players: { min: 1, max: 4 },
   defaults: { startScore: 501, doubleOut: false, maxRounds: 15 },
+  validate: (o) => (Number.isInteger(o.startScore) && o.startScore >= 2 && o.startScore <= 1001 ? null : '起始分必須是 2–1001 的整數'),
 
   init(s) {
     for (const p of s.players) p.remaining = s.config.options.startScore;

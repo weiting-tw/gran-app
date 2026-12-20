@@ -97,6 +97,7 @@
  * @property {'classic' | 'battle' | 'arcade' | 'party' | 'skill' | 'custom'} category
  * @property {{ min: number, max: number }} players
  * @property {Record<string, any>} defaults                     option defaults
+ * @property {(options: Record<string, any>) => string | null} [validate]  game-specific option check: an error message, or null
  * @property {(s: GameState) => void} init                      set up s.g and per-player fields
  * @property {(s: GameState, dart: Segment, ctx: TurnContext) => void} onDart
  * @property {(s: GameState, ctx: TurnContext) => void} [onTurnStart]
