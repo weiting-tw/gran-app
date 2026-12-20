@@ -10,6 +10,23 @@
 
 目前可玩（優先 10 款全部）：Count Up、301/501/701、Cricket、吹氣球、排隊擂台、Random 3、Target Rush、Hot Potato、Steal、Chaos；附戰績保存與排行榜。各款對齊狀態見對齊檢查表。
 
+## 連鏢板的三種方式
+
+頁首「⚙ 連線設定」（或點左邊的連線狀態）可以切換，選擇會記在這台裝置上：
+
+| 方式 | 適合 | 需要 |
+| --- | --- | --- |
+| 藍牙直連 | 電腦、Android 手機或平板直接玩 | Chrome 或 Edge，網址要是 https 或 localhost（iPhone / iPad 不支援 Web Bluetooth） |
+| Pi 橋接 | Pi 3B 機台（kiosk 開 `http://localhost:8000` 時預設） | `bridge/bridge.py` 在跑 |
+| 只用模擬鏢盤 | 沒有鏢板時測試 | 無 |
+
+- 測試站（GitHub Pages）：<https://weiting-tw.github.io/gran-app/>，`develop` 每次更新自動部署；
+  在 https 網頁上請用藍牙直連（瀏覽器不讓 https 網頁連 `ws://` 的橋接）。
+- 指定橋接位址：網址加 `?bridge=ws://192.168.1.20:8765`，或在連線設定裡填。
+  從別台裝置連 Pi 的橋接時，橋接預設只接受 Pi 本機的 kiosk，要在 Pi 上用
+  `python3 bridge/bridge.py --host 0.0.0.0 --allow-origin <網頁網址的 origin>` 啟動。
+- 鏢板同時只能連一台裝置：用藍牙直連前，先停掉 Pi 上的橋接或關掉其他連著的 App。
+
 ## 架構
 
 ```
@@ -17,6 +34,7 @@ GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重�
                           │ WebSocket ws://<host>:8765  JSON 事件
                           ▼
                        web/ 靜態前端（Chromium kiosk，無 build step）
+                          ├─ web/board/*.js       連線設定、Web Bluetooth 直連（不經橋接也能玩）
                           ├─ web/engine/core.js   回合管理（3 鏢、換人、回合、淘汰跳過、Undo replay、結束）
                           ├─ web/engine/*.js      鏢區、checkout 提示、JSDoc 型別
                           ├─ web/games/*.js       每款遊戲一個 GameDefinition（規則 + 畫面字串）
@@ -67,8 +85,8 @@ python3 bridge/bridge.py --simulate          # stdin 輸入 T20 / BULL / RESET �
 # 瀏覽器開 http://localhost:8000
 ```
 
-不跑橋接也可以玩：頁面內建模擬鏢盤（右上可開關），點區塊直接注入命中。
-橋接未連線時頁首會顯示「橋接未連線（模擬模式可用）」。
+不跑橋接也可以玩：頁面內建模擬鏢盤（右上可開關），點區塊直接注入命中；
+手邊有鏢板就在連線設定選「藍牙直連」。
 
 單元測試與檢查（CI 在每個 PR 上都會跑同一套）：
 

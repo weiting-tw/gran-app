@@ -224,3 +224,78 @@ test('finished games land on the leaderboard (no bridge: local history)', async 
   await page.click('#open-board');
   await expect(page.locator('#board-content')).toContainText('180'); // kept across reloads
 });
+
+/** Stand-in for the browser's Web Bluetooth: one fake GranBoard; window.__boardSend('3.4@') fires a hit. */
+async function fakeBluetooth(page) {
+  await page.addInitScript(() => {
+    /** @type {Function[]} */
+    const listeners = [];
+    const notify = {
+      properties: { notify: true }, value: /** @type {DataView | null} */ (null),
+      addEventListener: (/** @type {string} */ _t, /** @type {Function} */ f) => listeners.push(f),
+      startNotifications: async () => {},
+    };
+    const gatt = {
+      connected: false,
+      async connect() {
+        gatt.connected = true;
+        return { getPrimaryService: async () => ({ getCharacteristics: async () => [notify] }) };
+      },
+      disconnect() { gatt.connected = false; },
+    };
+    const device = { name: 'Fake GranBoard', gatt, addEventListener() {} };
+    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => device } });
+    /** @type {any} */ (window).__boardSend = (/** @type {string} */ s) => {
+      notify.value = new DataView(new Uint8Array([...s].map((c) => c.charCodeAt(0))).buffer);
+      listeners.forEach((f) => f());
+    };
+  });
+  await page.reload();
+}
+
+test('connection settings: Bluetooth straight to the board scores real hits', async ({ page }) => {
+  await fakeBluetooth(page);
+  await page.click('#conn-open');
+  await expect(page.locator('#conn')).toBeVisible();
+  await page.click('#conn-modes button[data-mode="bluetooth"]');
+  await page.click('#conn-bt-connect');
+  await expect(page.locator('#board-status')).toHaveText('鏢板已連線（藍牙：Fake GranBoard）');
+  await page.click('#conn-close');
+
+  await page.click('button.game-card[data-game="countup"]');
+  await page.click('#player-count button[data-count="1"]');
+  await page.click('#rounds button[data-rounds="4"]');
+  await page.click('#setup-start');
+  await page.evaluate(() => /** @type {any} */ (window).__boardSend('3.4@')); // T20
+  await page.evaluate(() => /** @type {any} */ (window).__boardSend('4.0@')); // double bull
+  await expect(page.locator('#players .pscore').first()).toHaveText('110');
+
+  await page.reload(); // the choice is remembered
+  await page.click('#conn-open');
+  await expect(page.locator('#conn-modes button[data-mode="bluetooth"]')).toHaveClass(/selected/);
+});
+
+test('connection settings: bad bridge address gets a clear hint, sim mode needs no board', async ({ page }) => {
+  await page.click('#board-status');
+  await page.click('#conn-modes button[data-mode="bridge"]');
+  await page.fill('#conn-url', 'http://not-a-socket');
+  await page.click('#conn-url-save');
+  await expect(page.locator('#conn-hint')).toContainText('ws://192.168.1.20:8765');
+  await page.fill('#conn-url', 'ws://192.168.1.20:8765');
+  await page.click('#conn-url-save');
+  await expect(page.locator('#conn-hint')).toContainText('--allow-origin http://127.0.0.1:4173');
+  await page.click('#conn-modes button[data-mode="sim"]');
+  await expect(page.locator('#board-status')).toHaveText('模擬模式');
+});
+
+// Screens attached to the CI run (artifact "ui-screenshots") for the PR template's 720p + 1080p shots.
+for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+  test(`screenshots ${h}p: menu and connection settings`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.screenshot({ path: `e2e-screenshots/menu-${h}p.png` });
+    await page.click('#conn-open');
+    await page.click('#conn-modes button[data-mode="bluetooth"]');
+    await expect(page.locator('#conn')).toBeVisible();
+    await page.screenshot({ path: `e2e-screenshots/connection-${h}p.png` });
+  });
+}

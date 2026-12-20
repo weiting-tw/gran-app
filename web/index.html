@@ -13,6 +13,7 @@
 <header>
   <div id="logo">🎯 GranBoard Arcade</div>
   <div id="board-status" class="status off">鏢板未連線</div>
+  <button id="conn-open" class="small-btn">⚙ 連線設定</button>
   <button id="sim-toggle" class="small-btn">模擬鏢盤：開</button>
 </header>
 
@@ -213,6 +214,30 @@
     <div class="freeze-title">鏢板斷線</div>
     <p>分數已保存，鏢板重新連上後會自動繼續。</p>
     <button id="freeze-continue" class="big-btn ghost">先用觸控繼續</button>
+  </div>
+</div>
+
+<div id="conn" hidden>
+  <div class="conn-box" role="dialog" aria-labelledby="conn-title">
+    <div id="conn-title" class="conn-title">鏢板連線</div>
+    <div id="conn-modes">
+      <button class="small-btn" data-mode="bluetooth">藍牙直連</button>
+      <button class="small-btn" data-mode="bridge">Pi 橋接</button>
+      <button class="small-btn" data-mode="sim">只用模擬鏢盤</button>
+    </div>
+    <div id="conn-bt">
+      <p>用 Chrome 或 Edge 直接連 GranBoard，不需要 Pi。</p>
+      <button id="conn-bt-connect" class="big-btn">連線鏢板</button>
+    </div>
+    <div id="conn-bridge">
+      <p>Pi 上的橋接程式（kiosk 預設 ws://localhost:8765）。</p>
+      <div class="conn-row">
+        <input id="conn-url" type="text" inputmode="url" spellcheck="false" autocomplete="off" aria-label="橋接位址">
+        <button id="conn-url-save" class="small-btn">套用</button>
+      </div>
+    </div>
+    <p id="conn-hint" aria-live="polite"></p>
+    <button id="conn-close" class="big-btn ghost">關閉</button>
   </div>
 </div>
 

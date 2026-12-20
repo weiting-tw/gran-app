@@ -189,3 +189,26 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 #open-board { margin: -24px 0 24px; }
 #board-content { width: 100%; max-width: 900px; }
 .board-section { margin-bottom: 28px; }
+
+/* board connection settings */
+.status { cursor: pointer; }
+#conn {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 8, 25, .82);
+}
+#conn[hidden], #conn-bt[hidden], #conn-bridge[hidden] { display: none; }
+.conn-box {
+  background: #141b45; border: 3px solid #5b6abf; border-radius: 24px;
+  padding: 28px 40px; font-size: 22px; width: min(760px, 92vw); max-height: 92vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.conn-title { font-size: 36px; font-weight: 900; color: #ffd740; }
+#conn-modes { display: flex; gap: 12px; flex-wrap: wrap; }
+#conn-modes .small-btn.selected { background: #5b6abf; border-color: #ffd740; }
+#conn-bt, #conn-bridge { display: flex; flex-direction: column; gap: 12px; }
+.conn-row { display: flex; gap: 12px; }
+#conn-url {
+  flex: 1; font-size: 20px; padding: 10px 14px; border-radius: 12px; min-height: 48px;
+  border: 2px solid #5b6abf; background: #0b1026; color: #fff; user-select: text;
+}
+#conn-hint { color: #ffcc80; min-height: 1.4em; word-break: break-all; }
