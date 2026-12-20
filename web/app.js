@@ -1,5 +1,9 @@
 import { createGame, applyEvent, makeSegment, ranking, getGame, newSeed } from './engine.js';
 import { saveGame, loadGame, clearGame } from './session.js';
+import { bluetoothSupported, connectGranboard } from './board/granboard.js';
+import {
+  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked,
+} from './board/connection.js';
 import { matchRecord, loadHistory, saveHistory, upsert, mergeHistory, leaderboards } from './stats.js';
 import {
   createQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
@@ -662,42 +666,151 @@ function setFrozen(lost) {
 }
 $('#freeze-continue').addEventListener('click', () => { freezeDismissed = true; $('#freeze').hidden = true; });
 
-// ---------- bridge WebSocket (auto-reconnect)
+// ---------- board connection: Pi bridge, Bluetooth straight from the browser, or sim only
 function isBoardSegment(section, segType) {
   if (section === 25) return segType === 'single' || segType === 'double';
   return Number.isInteger(section) && section >= 1 && section <= 20
     && (segType === 'single' || segType === 'double' || segType === 'triple');
 }
 
-function connectBridge() {
-  const host = location.hostname || 'localhost';
-  const ws = new WebSocket(`ws://${host}:8765`);
+const hadSavedConnection = (() => { try { return store.getItem(CONNECTION_KEY) !== null; } catch (_) { return false; } })();
+let connection = loadConnection(store, location, bluetoothSupported());
+let bridgeGen = 0; // bumps on every switch so an old socket never reconnects
+/** @type {{ name: string, disconnect: () => void } | null} */
+let btBoard = null;
+
+function setStatus(text, on) {
+  const el = $('#board-status');
+  el.textContent = text;
+  el.className = 'status ' + (on ? 'on' : 'off');
+}
+
+function onBoardConnection(connected, label) {
+  setStatus(connected ? label : '鏢板未連線', connected);
+  if (connected) boardEverConnected = true;
+  setFrozen(!connected);
+  renderConnPanel();
+}
+
+function onBoardHit(section, segType) {
+  if (!isBoardSegment(section, segType)) return; // never trust the wire blindly
+  dispatch({ kind: 'hit', segment: makeSegment(section, segType) });
+}
+
+function connectBridge(url, gen) {
+  if (gen !== bridgeGen) return;
+  const ws = new WebSocket(url);
   bridgeWs = ws;
   ws.onopen = syncHistory;
   ws.onmessage = (msg) => {
     let ev;
     try { ev = JSON.parse(msg.data); } catch (_) { return; }
     onBridgeStats(ev);
-    if (ev.type === 'board') {
-      const el = $('#board-status');
-      el.textContent = ev.connected ? '鏢板已連線' : '鏢板未連線';
-      el.className = 'status ' + (ev.connected ? 'on' : 'off');
-      if (ev.connected) boardEverConnected = true;
-      setFrozen(!ev.connected);
-    } else if (ev.type === 'hit') {
-      if (!isBoardSegment(ev.section, ev.segType)) return; // never trust the wire blindly
-      dispatch({ kind: 'hit', segment: makeSegment(ev.section, ev.segType) });
-    } else if (ev.type === 'changePlayer') {
-      requestChangePlayer();
-    }
+    if (ev.type === 'board') onBoardConnection(!!ev.connected, '鏢板已連線（Pi 橋接）');
+    else if (ev.type === 'hit') onBoardHit(ev.section, ev.segType);
+    else if (ev.type === 'changePlayer') requestChangePlayer();
   };
   ws.onclose = () => {
-    const el = $('#board-status');
-    el.textContent = '橋接未連線（模擬模式可用）';
-    el.className = 'status off';
+    if (gen !== bridgeGen) return;
+    setStatus('橋接未連線（模擬鏢盤可用）', false);
     setFrozen(true);
-    setTimeout(connectBridge, 3000);
+    setTimeout(() => connectBridge(url, gen), 3000);
   };
   ws.onerror = () => ws.close();
 }
-connectBridge();
+
+function stopSources() {
+  bridgeGen++;
+  if (bridgeWs) { const ws = bridgeWs; bridgeWs = null; ws.close(); }
+  if (btBoard) { const b = btBoard; btBoard = null; b.disconnect(); }
+}
+
+function startConnection() {
+  stopSources();
+  const { mode, bridgeUrl } = connection;
+  if (mode === 'bridge') {
+    if (mixedContentBlocked(location.protocol, bridgeUrl)) {
+      setStatus('橋接位址被瀏覽器擋下，點這裡設定', false);
+    } else {
+      setStatus('連線橋接中…', false);
+      connectBridge(bridgeUrl, bridgeGen);
+    }
+  } else if (mode === 'bluetooth') {
+    setStatus(bluetoothSupported() ? '藍牙未連線，點這裡連線' : '這個瀏覽器不支援藍牙', false);
+  } else {
+    setStatus('模擬模式', false);
+  }
+  renderConnPanel();
+}
+
+async function connectBluetooth() {
+  if (!bluetoothSupported()) return;
+  stopSources();
+  setStatus('藍牙連線中…', false);
+  $('#conn-hint').textContent = '請在瀏覽器跳出的清單選你的 GranBoard。';
+  try {
+    btBoard = await connectGranboard({
+      onEvent: (ev) => (ev.kind === 'reset' ? requestChangePlayer() : onBoardHit(ev.section, ev.segType)),
+      onConnection: (c) => onBoardConnection(c, `鏢板已連線（藍牙：${btBoard ? btBoard.name : 'GranBoard'}）`),
+    });
+    onBoardConnection(true, `鏢板已連線（藍牙：${btBoard.name}）`);
+  } catch (err) {
+    btBoard = null;
+    const cancelled = err && err.name === 'NotFoundError';
+    setStatus(cancelled ? '藍牙未連線，點這裡連線' : '藍牙連線失敗，點這裡重試', false);
+    $('#conn-hint').textContent = cancelled
+      ? '沒有選到鏢板。確認鏢板已開機、沒被其他手機或 App 連著，再按一次。'
+      : `連線失敗：${err && err.message ? err.message : err}`;
+  }
+}
+
+function renderConnPanel() {
+  const { mode, bridgeUrl } = connection;
+  for (const b of document.querySelectorAll('#conn-modes button')) {
+    b.classList.toggle('selected', b.dataset.mode === mode);
+  }
+  $('#conn-bt').hidden = mode !== 'bluetooth';
+  $('#conn-bridge').hidden = mode !== 'bridge';
+  if (document.activeElement !== $('#conn-url')) $('#conn-url').value = bridgeUrl;
+  $('#conn-bt-connect').disabled = !bluetoothSupported();
+  $('#conn-bt-connect').textContent = btBoard ? `重新選擇鏢板（目前：${btBoard.name}）` : '連線鏢板';
+  let hint = '';
+  if (mode === 'bluetooth' && !bluetoothSupported()) {
+    hint = window.isSecureContext
+      ? '這個瀏覽器不支援藍牙直連，請用電腦或 Android 的 Chrome／Edge（iPhone、iPad 不支援）。'
+      : '藍牙直連只能在 https 或 localhost 網址使用。';
+  } else if (mode === 'bridge' && mixedContentBlocked(location.protocol, bridgeUrl)) {
+    hint = 'https 網頁不能連 ws:// 的橋接。請改用藍牙直連，或在 Pi 上開 http://localhost:8000。';
+  } else if (mode === 'bridge' && !/^wss?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(bridgeUrl)) {
+    hint = `從別台裝置連 Pi 橋接時，Pi 上要這樣啟動：bridge.py --host 0.0.0.0 --allow-origin ${location.origin}`;
+  } else if (mode === 'sim') {
+    hint = '只用畫面上的模擬鏢盤，不連實體鏢板。';
+  }
+  if (hint || !$('#conn-hint').textContent) $('#conn-hint').textContent = hint;
+}
+
+function openConnPanel() { $('#conn-hint').textContent = ''; renderConnPanel(); $('#conn').hidden = false; }
+$('#conn-open').addEventListener('click', openConnPanel);
+$('#board-status').addEventListener('click', openConnPanel);
+$('#conn-close').addEventListener('click', () => { $('#conn').hidden = true; });
+for (const b of document.querySelectorAll('#conn-modes button')) {
+  b.addEventListener('click', () => {
+    connection = { ...connection, mode: /** @type {any} */ (b.dataset.mode) };
+    saveConnection(store, connection);
+    $('#conn-hint').textContent = '';
+    startConnection();
+  });
+}
+$('#conn-bt-connect').addEventListener('click', connectBluetooth);
+$('#conn-url-save').addEventListener('click', () => {
+  const url = $('#conn-url').value.trim();
+  if (!validBridgeUrl(url)) { $('#conn-hint').textContent = '位址格式要像 ws://192.168.1.20:8765'; return; }
+  connection = { mode: 'bridge', bridgeUrl: url };
+  saveConnection(store, connection);
+  $('#conn-hint').textContent = '';
+  startConnection();
+});
+
+startConnection();
+// first visit away from the Pi kiosk: show how to connect instead of a silent red pill
+if (!hadSavedConnection && connection.mode !== 'bridge') openConnPanel();
