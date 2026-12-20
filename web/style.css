@@ -64,6 +64,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 }
 .check-row { font-size: 24px; display: flex; gap: 12px; align-items: center; margin-bottom: 20px; }
 .check-row input { width: 32px; height: 32px; }
+.check-row[hidden] { display: none; }
 
 .actions { display: flex; gap: 20px; margin-top: auto; padding: 18px 0 6px; flex-wrap: wrap; justify-content: center; }
 .big-btn {
@@ -231,6 +232,17 @@ body.sim-off #sim-panel { display: none; }
 .player { min-width: 150px; }
 #game-table { max-width: 100%; }
 
+/* Pi kiosk 720p and other short screens: tighten the score area so Cricket's table fits too */
+@media (max-height: 820px) {
+  #players { margin: 10px 0; }
+  .player { padding: 10px 14px; }
+  #game-table { font-size: 20px; margin: 0 0 4px; }
+  #game-table td { font-size: 22px; }
+  #game-table th, #game-table td { padding: 0 18px; line-height: 1.15; }
+  #turn-bar { min-height: 60px; }
+  .dart { height: 56px; }
+}
+
 /* ---------- tablets and phones */
 @media (max-width: 900px) {
   header { gap: 8px; padding: 8px 10px; flex-wrap: wrap; }
@@ -260,7 +272,8 @@ body.sim-off #sim-panel { display: none; }
   .check-row { font-size: 18px; }
 
   .actions { gap: 10px; width: 100%; }
-  .big-btn { min-width: 0; flex: 1 1 120px; height: 60px; font-size: 20px; border-radius: 14px; padding: 0 8px; }
+  .big-btn { min-width: 0; height: 60px; font-size: 20px; border-radius: 14px; padding: 0 14px; }
+  .actions .big-btn { flex: 1 1 120px; padding: 0 8px; }
 
   #screen-game.active { flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; }
   #game-top { flex-wrap: wrap; gap: 8px; }
