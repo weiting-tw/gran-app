@@ -47,6 +47,34 @@ function pass(s, toId, ctx) {
   ctx.endTurn();
 }
 
+/** The fuse ran out: the holder is out; next bomb or game over. @param {GameState} s @param {TurnContext} ctx */
+function explode(s, ctx) {
+  const out = holder(s);
+  s.g.outCount++;
+  out.outOrder = s.g.outCount;
+  ctx.eliminate(out.id);
+  ctx.emit({ kind: 'announce', text: `💥 ${out.name} 出局` });
+  ctx.emit({ kind: 'sound', id: 'bust' });
+  const alive = activePlayers(s);
+  if (alive.length <= 1) {
+    ctx.finish(alive.map((p) => p.id), 'lastStanding');
+    ctx.emit({ kind: 'announce', text: `${alive[0]?.name ?? ''} 存活！` });
+    return;
+  }
+  // new bomb round, shorter fuse, random holder among survivors
+  s.g.bombRound++;
+  s.g.fuse = Math.max(MIN_FUSE_MS, s.g.fuse - SHRINK_MS);
+  s.g.timeLeft = s.g.fuse;
+  const next = rng(s.config.options.seed, 0x407, s.g.bombRound, 0x5eed);
+  s.g.holder = alive[randInt(next, 0, alive.length - 1)].id;
+  s.g.target = newTarget(s, 0, s.g.target);
+  // the thrower blew up mid-turn: their turn is over
+  if (s.players[s.current].eliminated) {
+    if (s.phase === 'selectTarget') s.phase = 'aiming';
+    ctx.endTurn();
+  }
+}
+
 /** @param {GameState} s */
 const opponentsOfHolder = (s) => activePlayers(s).filter((p) => p.id !== s.g.holder);
 
@@ -87,37 +115,20 @@ export default registerGame({
     pass(s, ev.playerId, ctx);
   },
 
+  // `ms` can span several seconds (folded ticks on replay): run them in order,
+  // so an explosion part-way through starts the next bomb with the rest
   onTick(s, ms, ctx) {
-    const before = s.g.timeLeft;
-    s.g.timeLeft = Math.max(0, s.g.timeLeft - ms);
-    if (s.g.timeLeft > 0) {
-      if (s.g.timeLeft <= HEARTBEAT_MS && before > 0) ctx.emit({ kind: 'sound', id: 'heartbeat' });
-      return;
-    }
-    // BOOM: the holder is out
-    const out = holder(s);
-    s.g.outCount++;
-    out.outOrder = s.g.outCount;
-    ctx.eliminate(out.id);
-    ctx.emit({ kind: 'announce', text: `💥 ${out.name} 出局` });
-    ctx.emit({ kind: 'sound', id: 'bust' });
-    const alive = activePlayers(s);
-    if (alive.length <= 1) {
-      ctx.finish(alive.map((p) => p.id), 'lastStanding');
-      ctx.emit({ kind: 'announce', text: `${alive[0]?.name ?? ''} 存活！` });
-      return;
-    }
-    // new bomb round, shorter fuse, random holder among survivors
-    s.g.bombRound++;
-    s.g.fuse = Math.max(MIN_FUSE_MS, s.g.fuse - SHRINK_MS);
-    s.g.timeLeft = s.g.fuse;
-    const next = rng(s.config.options.seed, 0x407, s.g.bombRound, 0x5eed);
-    s.g.holder = alive[randInt(next, 0, alive.length - 1)].id;
-    s.g.target = newTarget(s, 0, s.g.target);
-    // the thrower blew up mid-turn: their turn is over
-    if (s.players[s.current].eliminated) {
-      if (s.phase === 'selectTarget') s.phase = 'aiming';
-      ctx.endTurn();
+    let left = ms;
+    while (left > 0 && s.phase !== 'gameEnd') {
+      const step = Math.min(left, s.g.timeLeft);
+      const before = s.g.timeLeft;
+      s.g.timeLeft -= step;
+      left -= step;
+      if (s.g.timeLeft > 0) {
+        if (s.g.timeLeft <= HEARTBEAT_MS && before > 0) ctx.emit({ kind: 'sound', id: 'heartbeat' });
+        continue;
+      }
+      explode(s, ctx);
     }
   },
 

@@ -181,15 +181,22 @@ function requestChangePlayer() {
 // ---------- engine dispatch + effects
 function dispatch(event) {
   if (!state) return;
+  const prev = state;
   const result = applyEvent(state, event);
   state = result.state;
+  if (state === prev) return; // ignored event: nothing to save or redraw
   if (event.kind !== 'tick') pendingChangeUntil = 0;
   saveGame(store, state);
   for (const fx of result.effects) {
     if (fx.kind === 'sound' && SOUNDS[fx.id]) SOUNDS[fx.id]();
     if (fx.kind === 'announce') announce(fx.text);
   }
-  render();
+  // a plain countdown second only changes the banner: skip rebuilding the
+  // cards and tables (Pi 3B redraws once a second during Hot Potato)
+  const onlyClock = event.kind === 'tick' && !result.effects.some((fx) => fx.kind === 'announce')
+    && prev.phase === state.phase && prev.current === state.current;
+  if (onlyClock) renderBanner();
+  else render();
   clearTimeout(resultTimer);
   if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900);
 }
@@ -207,6 +214,13 @@ function announce(text) {
 }
 
 // ---------- rendering
+function renderBanner() {
+  const view = getGame(state.config.game).view;
+  const banner = view.banner ? view.banner(state) : '';
+  $('#banner').textContent = banner;
+  $('#banner').hidden = !banner;
+}
+
 function render() {
   if (!state) return;
   const view = getGame(state.config.game).view;
@@ -215,9 +229,7 @@ function render() {
   $('#btn-pause').textContent = paused ? '▶ 繼續' : '⏸ 暫停';
   $('#round-label').textContent = view.roundLabel(state) + (timed && paused ? '（暫停中）' : '');
   renderQueueStrip();
-  const banner = view.banner ? view.banner(state) : '';
-  $('#banner').textContent = banner;
-  $('#banner').hidden = !banner;
+  renderBanner();
 
   const box = $('#players');
   box.innerHTML = '';

@@ -13,13 +13,26 @@ const DART_CANDIDATES = (() => {
   return list;
 })();
 
+/** @type {Map<string, string[] | null>} */
+const memo = new Map();
+
 /**
+ * Cached: the search is up to ~240k steps when there is no finish (e.g. 169),
+ * and the screen asks again on every render.
  * @param {number} remaining
  * @param {number} [dartsLeft]
  * @param {boolean} [doubleOut]
  * @returns {string[] | null} e.g. ['T20', 'T20', 'DBULL']
  */
 export function checkoutHint(remaining, dartsLeft = 3, doubleOut = false) {
+  const key = remaining + '|' + dartsLeft + '|' + doubleOut;
+  if (!memo.has(key)) memo.set(key, searchCheckout(remaining, dartsLeft, doubleOut));
+  const route = memo.get(key);
+  return route ? route.slice() : null;
+}
+
+/** @param {number} remaining @param {number} dartsLeft @param {boolean} doubleOut */
+function searchCheckout(remaining, dartsLeft, doubleOut) {
   // Double Out can't finish on 1 (smallest double is D1 = 2); Straight Out can.
   const minLeft = doubleOut ? 2 : 1;
   if (remaining < minLeft || remaining > 170 || dartsLeft < 1) return null;

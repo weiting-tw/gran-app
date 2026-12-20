@@ -223,3 +223,10 @@ test('hits ignored outside aiming phase', () => {
   assert.equal(after.players[0].score, 3);
   assert.equal(after, s);
 });
+
+test('checkout hints are cached but callers get their own copy', () => {
+  const a = checkoutHint(170, 3, true);
+  a?.push('X');
+  assert.deepEqual(checkoutHint(170, 3, true), ['T20', 'T20', 'DBULL']);
+  assert.equal(checkoutHint(169, 3, true), null);
+});
