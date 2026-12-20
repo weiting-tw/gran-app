@@ -33,6 +33,7 @@ test('Count Up solo: 180 then finish 4 rounds to the result screen', async ({ pa
     await expect(page.locator('#round-label')).toHaveText(`ROUND ${round} / 4`);
     await page.click('#btn-change'); // early change asks for confirmation
     await expect(page.locator('#hint')).toContainText('再按一次換人');
+    await page.waitForTimeout(450); // a double tap within 400ms counts as one press
     await page.click('#btn-change'); // confirmed: fills 3 misses, ends turn
     await page.click('#btn-change'); // next player
   }
@@ -288,14 +289,19 @@ test('connection settings: bad bridge address gets a clear hint, sim mode needs 
   await expect(page.locator('#board-status')).toHaveText('模擬模式');
 });
 
-// Screens attached to the CI run (artifact "ui-screenshots") for the PR template's 720p + 1080p shots.
-for (const [w, h] of [[1280, 720], [1920, 1080]]) {
-  test(`screenshots ${h}p: menu and connection settings`, async ({ page }) => {
+// Screens attached to the CI run (artifact "ui-screenshots") for the PR template's before/after shots.
+for (const [w, h, name] of [[1280, 720, '720p'], [1920, 1080, '1080p'], [360, 740, 'phone'], [740, 360, 'phone-landscape'], [820, 1180, 'tablet']]) {
+  test(`screenshots ${name}: menu, game and connection settings`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    await page.screenshot({ path: `e2e-screenshots/menu-${h}p.png` });
+    await page.screenshot({ path: `e2e-screenshots/menu-${name}.png` });
+    await page.click('button.game-card[data-game="cricket"]');
+    await page.click('#player-count button[data-count="4"]');
+    await page.click('#setup-start');
+    await page.screenshot({ path: `e2e-screenshots/game-${name}.png` });
+    await page.click('#game-quit');
     await page.click('#conn-open');
     await page.click('#conn-modes button[data-mode="bluetooth"]');
     await expect(page.locator('#conn')).toBeVisible();
-    await page.screenshot({ path: `e2e-screenshots/connection-${h}p.png` });
+    await page.screenshot({ path: `e2e-screenshots/connection-${name}.png` });
   });
 }
