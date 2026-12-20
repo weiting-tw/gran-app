@@ -1,5 +1,5 @@
 // GDD-1 Count Up 累分挑戰
-import { registerGame } from '../engine/core.js';
+import { registerGame, benchAllBut } from '../engine/core.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Player} Player */
@@ -36,10 +36,13 @@ export default registerGame({
   // still tied -> joint winners (no endless extra rounds).
   onRoundEnd(s, ctx) {
     if (s.round < s.config.options.rounds) return;
-    const best = Math.max(...s.players.map((p) => p.score));
-    const leaders = s.players.filter((p) => p.score === best);
+    // in the tiebreak only the tied players threw, so only they can win it
+    const contenders = s.players.filter((p) => !p.benched);
+    const best = Math.max(...contenders.map((p) => p.score));
+    const leaders = contenders.filter((p) => p.score === best);
     if (!s.g.tiebreak && leaders.length > 1) {
       s.g.tiebreak = true;
+      benchAllBut(s, leaders.map((p) => p.id));
       ctx.emit({ kind: 'announce', text: 'TIE — EXTRA ROUND' });
       return;
     }

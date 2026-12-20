@@ -1,5 +1,5 @@
 // GDD-8 Steal 竊分大盜
-import { registerGame } from '../engine/core.js';
+import { registerGame, benchAllBut } from '../engine/core.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Player} Player */
@@ -18,6 +18,7 @@ function richestOpponent(s) {
   let best = null;
   for (let step = 1; step < n; step++) {
     const p = s.players[(s.current + step) % n];
+    if (p.benched) continue; // sitting out the tiebreak: not in play, not robbed
     if (!best || p.score > best.score) best = p;
   }
   return /** @type {Player} */ (best);
@@ -55,7 +56,7 @@ export default registerGame({
     let thefts = [];
     if (dart.section === 25) {
       if (dart.segType === 'double') {
-        thefts = s.players.filter((p) => p !== me).map((p) => ({ from: p, amount: DBULL_TAX }));
+        thefts = s.players.filter((p) => p !== me && !p.benched).map((p) => ({ from: p, amount: DBULL_TAX }));
       }
     } else if (dart.segType === 'double' || dart.segType === 'triple') {
       thefts = [{ from: richestOpponent(s), amount: dart.value }];
@@ -78,13 +79,15 @@ export default registerGame({
     if (s.g.turnStolen >= BIG_HEIST) ctx.emit({ kind: 'announce', text: `💰 大劫案 ${s.g.turnStolen}` });
   },
 
-  // GDD: after 6 rounds top score wins; a tie plays one extra round, then joint winners
+  // GDD: after 6 rounds top score wins; a tie plays one extra round (tied players only), then joint winners
   onRoundEnd(s, ctx) {
     if (s.round < s.config.options.rounds) return;
-    const best = Math.max(...s.players.map((p) => p.score));
-    const leaders = s.players.filter((p) => p.score === best);
+    const contenders = s.players.filter((p) => !p.benched);
+    const best = Math.max(...contenders.map((p) => p.score));
+    const leaders = contenders.filter((p) => p.score === best);
     if (leaders.length > 1 && !s.g.tiebreak) {
       s.g.tiebreak = true;
+      benchAllBut(s, leaders.map((p) => p.id));
       ctx.emit({ kind: 'announce', text: 'TIE — EXTRA ROUND' });
       return;
     }

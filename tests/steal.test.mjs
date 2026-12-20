@@ -66,3 +66,18 @@ test('6 rounds; a tie plays one extra round then shares the win', () => {
   assert.deepEqual(s.winnerIds, ['p1', 'p2']);
   assert.equal(s.decidedBy, 'joint');
 });
+
+test('tiebreak: only the tied players throw, and the player sitting out is not robbed', () => {
+  let s = newGame(['A', 'B', 'C'], { rounds: 1 });
+  s = play(s, [...turn([hit(1), MISS_EV, MISS_EV]), ...turn([hit(1), MISS_EV, MISS_EV]), ...pass]);
+  assert.deepEqual(scores(s), [201, 201, 200]);
+  assert.equal(s.g.tiebreak, true);
+  assert.equal(s.players[2].benched, true);
+  s = play(s, [hit(25, 'double')]); // DBULL taxes opponents still in play only
+  assert.deepEqual(scores(s), [261, 191, 200]);
+  s = play(s, [MISS_EV, MISS_EV, CHANGE]);
+  assert.equal(s.players[s.current].name, 'B');
+  s = play(s, pass);
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p1']);
+});

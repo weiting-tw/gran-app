@@ -230,3 +230,38 @@ test('checkout hints are cached but callers get their own copy', () => {
   assert.deepEqual(checkoutHint(170, 3, true), ['T20', 'T20', 'DBULL']);
   assert.equal(checkoutHint(169, 3, true), null);
 });
+
+test('count-up: only the tied players throw the tiebreak; a close third cannot win it', () => {
+  let s = createGame({ game: 'countup', players: ['A', 'B', 'C'], options: { rounds: 1 } });
+  s = play(s, turn([hit(20), MISS_EV, MISS_EV])); // A 20
+  s = play(s, turn([hit(20), MISS_EV, MISS_EV])); // B 20
+  s = play(s, turn([hit(19), MISS_EV, MISS_EV])); // C 19
+  assert.equal(s.g.tiebreak, true);
+  assert.deepEqual(s.players.map((p) => !!p.benched), [false, false, true]);
+  assert.equal(s.players[s.current].name, 'A');
+  s = play(s, turn([hit(1), MISS_EV, MISS_EV]));
+  assert.equal(s.players[s.current].name, 'B', 'C sits the tiebreak out');
+  s = play(s, turn([hit(2), MISS_EV, MISS_EV]));
+  assert.equal(s.phase, 'gameEnd');
+  assert.deepEqual(s.winnerIds, ['p2']);
+});
+
+test('count-up: when the tied players sit later in the order, the tiebreak starts with them', () => {
+  let s = createGame({ game: 'countup', players: ['A', 'B', 'C'], options: { rounds: 1 } });
+  s = play(s, turn([hit(5), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(20), MISS_EV, MISS_EV]));
+  s = play(s, turn([hit(20), MISS_EV, MISS_EV]));
+  assert.equal(s.players[s.current].name, 'B');
+  s = play(s, turn([hit(3), MISS_EV, MISS_EV]));
+  assert.equal(s.players[s.current].name, 'C');
+  s = play(s, turn([hit(1), MISS_EV, MISS_EV]));
+  assert.deepEqual(s.winnerIds, ['p2']);
+});
+
+test('a finished game ignores further darts and RESET', () => {
+  let s = createGame({ game: 'countup', players: ['A'], options: { rounds: 1 } });
+  s = play(s, turn([hit(20), MISS_EV, MISS_EV]));
+  assert.equal(s.phase, 'gameEnd');
+  assert.equal(applyEvent(s, hit(20)).state, s);
+  assert.equal(applyEvent(s, CHANGE).state, s);
+});

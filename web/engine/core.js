@@ -95,7 +95,7 @@ const clone = (s) => {
  */
 function appendEvent(history, event) {
   const last = history[history.length - 1];
-  if (event.kind === 'tick' && last?.kind === 'tick') {
+  if (event.kind === 'tick' && !event.barrier && last?.kind === 'tick' && !last.barrier) {
     /** @type {GameEvent} */
     const merged = { kind: 'tick', ms: last.ms + event.ms };
     return [...history.slice(0, -1), merged];
@@ -155,6 +155,17 @@ export function activePlayers(state) {
   return state.players.filter((p) => !p.eliminated);
 }
 
+/** still in the game and not sitting out a tiebreak @param {Player} p */
+const plays = (p) => !p.eliminated && !p.benched;
+
+/**
+ * Start a tiebreak that only the tied players throw; everyone else sits it out
+ * (docs/game-design.md 共通平手原則). @param {GameState} state @param {string[]} tiedIds
+ */
+export function benchAllBut(state, tiedIds) {
+  for (const p of state.players) p.benched = !tiedIds.includes(p.id);
+}
+
 /** @param {GameState} state @param {GameDefinition} def @param {Effect[]} effects */
 function advance(state, def, effects) {
   const ctx = makeContext(state, def, effects);
@@ -167,19 +178,19 @@ function advance(state, def, effects) {
   for (let step = 0; step < n; step++) {
     i++;
     if (i >= n) { i = 0; wrapped = true; }
-    if (!state.players[i].eliminated) break;
+    if (plays(state.players[i])) break;
   }
   if (wrapped) {
     def.onRoundEnd?.(state, ctx);
     if (state.phase === 'gameEnd') return finishEffects(effects);
     state.round++;
   }
-  if (activePlayers(state).length === 0) {
+  if (!state.players.some(plays)) {
     ctx.finish([]);
     return finishEffects(effects);
   }
-  // onRoundEnd may have eliminated the player we picked
-  if (state.players[i].eliminated) i = state.players.findIndex((p) => !p.eliminated);
+  // onRoundEnd may have eliminated or benched the player we picked
+  if (!plays(state.players[i])) i = state.players.findIndex(plays);
   state.current = i;
   state.phase = 'aiming';
   def.onTurnStart?.(state, ctx);
@@ -214,9 +225,14 @@ function applyDart(state, def, segment, effects) {
  */
 export function applyEvent(prev, event) {
   if (event.kind === 'undo') {
-    // undo the last player action; time that has passed since (ticks) stays passed
+    // undo the last player action; time that has passed since (ticks) stays passed.
+    // A tick that knocked someone out is a wall: replaying it after an undo could
+    // blow up a different player (Hot Potato), so undo stops there.
     let i = prev.history.length - 1;
-    while (i >= 0 && prev.history[i].kind === 'tick') i--;
+    while (i >= 0 && prev.history[i].kind === 'tick') {
+      if (/** @type {{ barrier?: boolean }} */ (prev.history[i]).barrier) return { state: prev, effects: [] };
+      i--;
+    }
     if (i < 0) return { state: prev, effects: [] };
     const history = [...prev.history.slice(0, i), ...prev.history.slice(i + 1)];
     return { state: replay(prev.config, history), effects: [{ kind: 'sound', id: 'undo' }] };
@@ -245,8 +261,13 @@ export function applyEvent(prev, event) {
     }
   } else if (event.kind === 'tick') {
     if (!def.onTick || !(event.ms > 0)) return { state: prev, effects: [] };
+    const outBefore = state.players.filter((p) => p.eliminated).length;
     def.onTick(state, event.ms, ctx);
     if (/** @type {import('./types.js').Phase} */ (state.phase) === 'gameEnd') finishEffects(effects);
+    if (state.players.filter((p) => p.eliminated).length !== outBefore || state.phase === 'gameEnd') {
+      state.history = [...prev.history, { kind: 'tick', ms: event.ms, barrier: true }];
+      return { state, effects };
+    }
   } else if (event.kind === 'selectTarget' || event.kind === 'choice') {
     if (!def.onEvent || (state.phase !== 'selectTarget' && state.phase !== 'choice')) {
       return { state: prev, effects: [] };
