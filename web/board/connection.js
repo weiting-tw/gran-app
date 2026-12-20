@@ -24,7 +24,7 @@ export function validBridgeUrl(url) {
   try {
     const u = new URL(url);
     return (u.protocol === 'ws:' || u.protocol === 'wss:') && !!u.hostname && !u.username && !u.password;
-  } catch (_) {
+  } catch {
     return false;
   }
 }
@@ -39,7 +39,7 @@ export function mixedContentBlocked(pageProtocol, url) {
   try {
     const u = new URL(url);
     return u.protocol === 'ws:' && !LOCAL_HOSTS.has(u.hostname);
-  } catch (_) {
+  } catch {
     return false;
   }
 }
@@ -62,7 +62,7 @@ export function loadConnection(store, loc, bluetoothOk) {
     if (saved && MODES.includes(saved.mode)) {
       settings = { mode: saved.mode, bridgeUrl: validBridgeUrl(saved.bridgeUrl) ? saved.bridgeUrl : fallback.bridgeUrl };
     }
-  } catch (_) { /* corrupt entry: use the default */ }
+  } catch { /* corrupt entry: use the default */ }
 
   const q = new URLSearchParams(loc.search);
   const bridge = q.get('bridge');
@@ -74,5 +74,5 @@ export function loadConnection(store, loc, bluetoothOk) {
 
 /** @param {Pick<Storage, 'setItem'>} store @param {ConnectionSettings} settings */
 export function saveConnection(store, settings) {
-  try { store.setItem(CONNECTION_KEY, JSON.stringify(settings)); } catch (_) { /* storage full or blocked */ }
+  try { store.setItem(CONNECTION_KEY, JSON.stringify(settings)); } catch { /* storage full or blocked */ }
 }

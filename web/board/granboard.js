@@ -149,7 +149,7 @@ export async function connectGranboard(handlers) {
     while (!stopped && !device.gatt.connected) {
       await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** retry, 10_000)));
       retry++;
-      try { await open(); } catch (_) { /* keep trying */ }
+      try { await open(); } catch { /* keep trying */ }
     }
   }
 

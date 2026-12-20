@@ -14,12 +14,12 @@ export function saveGame(store, state) {
   if (state.phase === 'gameEnd') return clearGame(store);
   try {
     store.setItem(SAVE_KEY, JSON.stringify({ v: 1, config: state.config, history: state.history, savedAt: Date.now() }));
-  } catch (_) { /* storage full / unavailable: keep playing */ }
+  } catch { /* storage full / unavailable: keep playing */ }
 }
 
 /** @param {KeyValueStore} store */
 export function clearGame(store) {
-  try { store.removeItem(SAVE_KEY); } catch (_) { /* ignore */ }
+  try { store.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
 
 /**
@@ -28,7 +28,7 @@ export function clearGame(store) {
  */
 export function loadGame(store) {
   let raw;
-  try { raw = store.getItem(SAVE_KEY); } catch (_) { return null; }
+  try { raw = store.getItem(SAVE_KEY); } catch { return null; }
   if (!raw) return null;
   try {
     const saved = JSON.parse(raw);
@@ -37,7 +37,7 @@ export function loadGame(store) {
     const state = replay(saved.config, saved.history);
     if (state.phase === 'gameEnd') throw new Error('finished');
     return { state, savedAt: Number(saved.savedAt) || 0 };
-  } catch (_) {
+  } catch {
     clearGame(store);
     return null;
   }

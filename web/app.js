@@ -28,7 +28,7 @@ function beep(freq, dur = 0.12, delay = 0) {
     o.frequency.value = freq; o.type = 'square';
     g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
-  } catch (_) { /* audio unavailable */ }
+  } catch { /* audio unavailable */ }
 }
 const SOUNDS = {
   hit: () => beep(880), miss: () => beep(220, 0.2), bust: () => { beep(160, 0.3); beep(120, 0.4, 0.15); },
@@ -437,9 +437,9 @@ function saveQueue() {
   try {
     if (queue) store.setItem(QUEUE_KEY, JSON.stringify(queue));
     else store.removeItem(QUEUE_KEY);
-  } catch (_) { /* storage unavailable */ }
+  } catch { /* storage unavailable */ }
 }
-try { queue = JSON.parse(store.getItem(QUEUE_KEY) || 'null'); } catch (_) { queue = null; }
+try { queue = JSON.parse(store.getItem(QUEUE_KEY) || 'null'); } catch { queue = null; }
 
 const isQueueMatch = (s) => !!(queue && s && s.config.options.queueMatch === queue.matchNo);
 
@@ -673,7 +673,7 @@ function isBoardSegment(section, segType) {
     && (segType === 'single' || segType === 'double' || segType === 'triple');
 }
 
-const hadSavedConnection = (() => { try { return store.getItem(CONNECTION_KEY) !== null; } catch (_) { return false; } })();
+const hadSavedConnection = (() => { try { return store.getItem(CONNECTION_KEY) !== null; } catch { return false; } })();
 let connection = loadConnection(store, location, bluetoothSupported());
 let bridgeGen = 0; // bumps on every switch so an old socket never reconnects
 /** @type {{ name: string, disconnect: () => void } | null} */
@@ -704,7 +704,7 @@ function connectBridge(url, gen) {
   ws.onopen = syncHistory;
   ws.onmessage = (msg) => {
     let ev;
-    try { ev = JSON.parse(msg.data); } catch (_) { return; }
+    try { ev = JSON.parse(msg.data); } catch { return; }
     onBridgeStats(ev);
     if (ev.type === 'board') onBoardConnection(!!ev.connected, '鏢板已連線（Pi 橋接）');
     else if (ev.type === 'hit') onBoardHit(ev.section, ev.segType);
