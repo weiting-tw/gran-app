@@ -22,6 +22,7 @@ function show(name) {
 }
 
 // ---------- sound (WebAudio beeps, no assets needed)
+/** @type {AudioContext | null} */
 let audio = null;
 function beep(freq, dur = 0.12, delay = 0) {
   try {
@@ -44,7 +45,9 @@ let selectedGame = 'countup';
 let playerCount = 2;
 let selectedRounds = 8;
 let selectedStartScore = 501;
+/** @type {import('./engine/types.js').GameState | null} */
 let state = null;
+/** @type {any} */
 let lastConfig = null;
 
 function renderNameInputs() {
@@ -125,6 +128,7 @@ $('#setup-start').addEventListener('click', () => {
 function startGame(config) {
   paused = false;
   // fresh seed per game; replay (undo / resume) reuses the one stored in config
+  /** @type {ReturnType<typeof createGameWithEffects>} */
   let started;
   try {
     started = createGameWithEffects({ ...config, options: { ...config.options, seed: newSeed() } });
@@ -180,6 +184,7 @@ renderResumeBar();
 const CHANGE_CONFIRM_MS = 3000;
 const CHANGE_CONFIRM_MIN_MS = 400; // a double tap is one press, not a confirmation
 let pendingChangeUntil = 0;
+/** @type {any} */
 let pendingChangeTimer = null;
 function requestChangePlayer() {
   if (!state) return;
@@ -229,7 +234,9 @@ function dispatch(event) {
   if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900);
 }
 
+/** @type {any} */
 let resultTimer = null;
+/** @type {any} */
 let announceTimer = null;
 function announce(text) {
   const el = $('#announce');
@@ -243,6 +250,7 @@ function announce(text) {
 
 // ---------- rendering
 function renderBanner() {
+  if (!state) return;
   const view = getGame(state.config.game).view;
   const banner = view.banner ? view.banner(state) : '';
   $('#banner').textContent = banner;
@@ -278,7 +286,7 @@ function render() {
   } else if (state.phase === 'turnEnd') {
     const lt = state.lastTurn;
     hint.textContent = lt
-      ? `${state.players.find((p) => p.id === lt.playerId).name} 本回合 ${lt.bust ? 'BUST 作廢' : lt.total + ' 分'} — 拔鏢後按換人（或鏢板 RESET 鍵）`
+      ? `${state.players.find((p) => p.id === lt.playerId)?.name ?? ''} 本回合 ${lt.bust ? 'BUST 作廢' : lt.total + ' 分'} — 拔鏢後按換人（或鏢板 RESET 鍵）`
       : '';
   } else if (state.phase === 'aiming' && view.hint) {
     hint.textContent = view.hint(state);
@@ -294,6 +302,8 @@ function render() {
 // Player cards are built once per game and then only updated, so their CSS
 // transitions (current-player zoom, balloon meter) actually animate.
 function renderPlayers(view) {
+  if (!state) return;
+  const game = state;
   const box = $('#players');
   const key = state.players.map((p) => p.id).join(',') + (view.meter ? ':m' : '');
   if (box.dataset.key !== key) {
@@ -309,11 +319,11 @@ function renderPlayers(view) {
       box.appendChild(div);
     }
   }
-  state.players.forEach((p, i) => {
+  game.players.forEach((p, i) => {
     const div = /** @type {HTMLElement} */ (box.children[i]);
     /** @param {string} sel @returns {HTMLElement} */
     const part = (sel) => /** @type {HTMLElement} */ (div.querySelector(sel));
-    const isCurrent = i === state.current && state.phase !== 'gameEnd';
+    const isCurrent = i === game.current && game.phase !== 'gameEnd';
     div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '');
     part('.pn').textContent = p.name;
     const badge = view.badge ? view.badge(p, state) : '';
@@ -327,13 +337,15 @@ function renderPlayers(view) {
 
 function renderTable(view) {
   const table = $('#game-table');
+  if (!state) return;
+  const game = state;
   const data = view.table ? view.table(state) : null;
   table.hidden = !data;
   if (!data) return;
   const head = '<tr>' + data.columns.map((c, i) =>
-    `<th${i > 0 && i - 1 === state.current ? ' class="cur"' : ''}>${escapeHtml(c)}</th>`).join('') + '</tr>';
+    `<th${i > 0 && i - 1 === game.current ? ' class="cur"' : ''}>${escapeHtml(c)}</th>`).join('') + '</tr>';
   const body = data.rows.map((r) => `<tr${r.closed ? ' class="closed"' : ''}><th>${escapeHtml(r.label)}</th>`
-    + r.cells.map((c, i) => `<td${i === state.current ? ' class="cur"' : ''}>${escapeHtml(c)}</td>`).join('') + '</tr>').join('');
+    + r.cells.map((c, i) => `<td${i === game.current ? ' class="cur"' : ''}>${escapeHtml(c)}</td>`).join('') + '</tr>').join('');
   table.innerHTML = head + body;
 }
 
@@ -347,6 +359,7 @@ setInterval(() => {
 $('#btn-pause').addEventListener('click', () => { paused = !paused; render(); });
 
 // ---------- touch picker for the selectTarget phase (e.g. balloon attack)
+/** @type {any} */
 let pickerTimer = null;
 let pickerKey = '';
 function renderPicker(view) {
@@ -358,6 +371,7 @@ function renderPicker(view) {
     pickerKey = '';
     return;
   }
+  if (!state) return;
   const st = view.selectTarget;
   const key = state.history.filter((e) => e.kind !== 'tick').length + ':' + state.current;
   if (key === pickerKey) return; // already showing this pick
@@ -391,13 +405,14 @@ function renderResult() {
   $('#result-note').textContent = view.resultNote ? view.resultNote(state) : '';
   const list = $('#result-list');
   list.innerHTML = '';
-  ranking(state).forEach((p, i) => {
-    const won = state.winnerIds.includes(p.id);
+  const game = state;
+  ranking(game).forEach((p, i) => {
+    const won = game.winnerIds.includes(p.id);
     const row = document.createElement('div');
     row.className = 'result-row' + (won ? ' first' : '');
     row.innerHTML = `<span class="rank">${i + 1}</span>
       <span class="rname" style="color:${p.color}">${escapeHtml(p.name)}${won ? ' 👑' : ''}</span>
-      <span class="rscore">${escapeHtml(view.resultScore(p, state))}</span>`;
+      <span class="rscore">${escapeHtml(view.resultScore(p, game))}</span>`;
     list.appendChild(row);
   });
   renderQueueNext(queueResult);
@@ -406,7 +421,9 @@ function renderResult() {
 
 // ---------- match history & leaderboards (local + SQLite on the bridge)
 let matchHistory = loadHistory(store);
+/** @type {import('./engine/types.js').GameState | null} */
 let recordedGame = null; // the finished state already recorded (render can run twice)
+/** @type {WebSocket | null} */
 let bridgeWs = null;
 
 /** the bridge stores what the match was, not our local sync flag */
@@ -476,8 +493,10 @@ const QUEUE_NEXT_SECONDS = 8;
 let queue = null;
 /** the running queue (only called where one is running) */
 const Q = () => /** @type {import('./queue.js').QueueState} */ (queue);
+/** @type {string[]} */
 let queueDraft = []; // names registered before the session starts
 let queueGame = 'countup';
+/** @type {any} */
 let queueCountdown = null;
 
 function saveQueue() {
@@ -503,12 +522,15 @@ function startQueueMatch() {
 }
 
 /** Feed the finished bout into the queue once; returns the winner's name or null. */
+/** @type {number | null} */
 let queueRecordedSeed = null; // one queue result per game, even if the result screen is drawn twice
+/** @type {string | null} */
 let queueRecordedWinner = null;
 function recordQueueResult() {
-  if (!isQueueMatch(state)) return null;
+  if (!state || !isQueueMatch(state)) return null;
+  const game = state;
   if (queueRecordedSeed === state.config.options.seed) return queueRecordedWinner;
-  const winnerIdx = state.winnerIds.map((id) => state.players.findIndex((p) => p.id === id));
+  const winnerIdx = state.winnerIds.map((id) => game.players.findIndex((p) => p.id === id));
   queue = recordResult(Q(), winnerIdx);
   saveQueue();
   queueRecordedSeed = state.config.options.seed;
@@ -779,6 +801,7 @@ function connectBridge(url, gen) {
   const ws = new WebSocket(url);
   bridgeWs = ws;
   let lastHeard = Date.now();
+  /** @type {any} */
   let heartbeat = null;
   ws.onopen = () => {
     bridgeRetry = 0;
