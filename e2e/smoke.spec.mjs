@@ -403,3 +403,12 @@ test('addresses in the connection settings never break in the middle', async ({ 
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll').toBe(true);
 });
+
+test('a long rule hint is not squeezed into a thin column beside the darts', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 937 });
+  await page.click('button.game-card[data-game="hotpotato"]');
+  await page.click('#setup-start');
+  const hint = await page.locator('#hint').boundingBox();
+  expect(hint && hint.width >= 300, `hint is ${hint?.width}px wide`).toBeTruthy();
+  await expect(page.locator('body')).toHaveCSS('background-size', /cover/);
+});

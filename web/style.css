@@ -33,6 +33,7 @@ body.in-game {
     url("assets/bg-ingame.jpg"),
     radial-gradient(ellipse at 50% 30%, var(--bg-glow) 0%, var(--bg-base) 70%);
   background-position: center;
+  background-size: cover;
 }
 button, input, label { touch-action: manipulation; }
 button, input { font-family: inherit; }
@@ -188,7 +189,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 .player .pscore { font-size: clamp(44px, 9vh, 92px); font-weight: 700; line-height: 1.1; }
 .player .psub { font-size: 20px; color: var(--text-muted); min-height: 26px; }
 
-#turn-bar { width: 100%; display: flex; align-items: center; gap: 24px; min-height: 76px; }
+#turn-bar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; min-height: 76px; }
 #darts { display: flex; gap: 14px; }
 .dart {
   width: 120px; height: 68px; border-radius: 14px; font-size: 32px; font-weight: 700;
@@ -197,7 +198,8 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 }
 .dart.filled { border-style: solid; color: #fff; background: #2a3577; animation: pop .25s ease-out; }
 .dart.miss { color: #888; }
-#hint { font-size: 26px; color: var(--accent-gold); flex: 1 1 240px; min-width: 0; }
+/* a long rule text goes under the darts instead of squeezing into a thin column beside them */
+#hint { font-size: 26px; color: var(--accent-gold); flex: 1 1 360px; min-width: 0; }
 
 #sim-panel { margin-top: 10px; text-align: center; }
 body.sim-off #sim-panel { display: none; }
@@ -366,7 +368,7 @@ body.sim-off #sim-panel { display: none; }
 #screen-game[data-category="skill"] { --accent-mode: #00E676; --accent-glow: rgba(0, 230, 118, .45); }
 #screen-game #round-label { color: var(--accent-mode); }
 #screen-game #banner { border: 2px solid var(--accent-glow); }
-#screen-game .player.current { box-shadow: 0 0 24px var(--accent-glow); }
+#screen-game .player.current { box-shadow: 0 0 28px 4px var(--accent-glow); }
 @media (min-width: 901px) {
   #screen-game.active {
     display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 460px); grid-template-rows: 1fr auto;
