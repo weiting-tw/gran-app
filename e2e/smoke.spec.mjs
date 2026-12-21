@@ -95,7 +95,11 @@ test('a reload mid-game offers to resume with the same scores', async ({ page })
   await expect(page.locator('#players .pscore').first()).toHaveText('181');
   await expect(page.locator('#darts .dart.filled')).toHaveCount(2);
 
+  // 結束 keeps the game: a toast says so, and the menu offers it again
   await page.click('#game-quit');
+  await expect(page.locator('#toast')).toContainText('自動暫存');
+  await expect(page.locator('#resume-bar')).toBeVisible();
+  await page.click('#resume-drop');
   await expect(page.locator('#resume-bar')).toBeHidden();
 });
 
@@ -326,7 +330,7 @@ for (const [w, h, name] of SHOT_SIZES) {
 }
 
 test('the header stays small; the on-screen board is switched in the connection settings', async ({ page }) => {
-  await expect(page.locator('header button')).toHaveCount(1);
+  await expect(page.locator('header button')).toHaveCount(2); // connection chip + sound
   await page.click('#conn-open');
   await page.uncheck('#sim-show');
   await page.click('#conn-close');
@@ -337,4 +341,52 @@ test('the header stays small; the on-screen board is switched in the connection 
   await page.check('#sim-show');
   await page.click('#conn-close');
   await expect(page.locator('#sim-panel')).toBeVisible();
+});
+
+test('in a game: game background, mode colour per category, back to the top of the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  /** how far the page or the visible screen is scrolled */
+  const scrolled = () => page.evaluate(() => (document.scrollingElement?.scrollTop ?? 0)
+    + (document.querySelector('.screen.active')?.scrollTop ?? 0));
+  for (const [game, category] of [['cricket', 'classic'], ['steal', 'battle'], ['balloon', 'arcade'], ['hotpotato', 'party'], ['random3', 'skill']]) {
+    await page.locator(`button.game-card[data-game="${game}"]`).scrollIntoViewIfNeeded();
+    await page.click(`button.game-card[data-game="${game}"]`);
+    await page.click('#setup-start');
+    await expect(page.locator('body')).toHaveClass(/in-game/);
+    await expect(page.locator('#screen-game')).toHaveAttribute('data-category', category);
+    await page.click('#game-quit');
+    await expect(page.locator('#screen-menu')).toHaveClass(/active/);
+    await expect(page.locator('body')).not.toHaveClass(/in-game/);
+    expect(await scrolled(), `menu scrolled back to the top after ${game}`).toBe(0);
+    await page.click('#resume-drop');
+  }
+});
+
+test('sound can be muted, and stays muted after a reload', async ({ page }) => {
+  await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'false');
+  await page.click('#mute');
+  await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.locator('#mute')).toHaveAttribute('aria-pressed', 'true');
+  // hits with sound muted (and without) never throw
+  await page.click('button.game-card[data-game="countup"]');
+  await page.click('#setup-start');
+  await simHit(page, T20);
+  await page.click('#mute');
+  await simHit(page, T20);
+  await expect(page.locator('#players .pscore').first()).toHaveText('120');
+});
+
+test('an empty leaderboard points to the games; connection settings use plain wording', async ({ page }) => {
+  await page.click('#open-board');
+  await expect(page.locator('#board-empty')).toBeVisible();
+  await expect(page.locator('#screen-board h1')).toHaveText('排行榜'); // the trophy picture, no 🏆 too
+  await page.click('#board-go');
+  await expect(page.locator('#screen-menu')).toHaveClass(/active/);
+
+  await page.click('#conn-open');
+  await page.click('#conn-modes button[data-mode="bridge"]');
+  await expect(page.locator('#conn-bridge-note')).toContainText('ws://localhost:8765');
+  expect(await page.locator('#conn').innerText()).not.toContain('點這裡');
+  expect(await page.locator('header').innerText()).not.toContain('點這裡');
 });

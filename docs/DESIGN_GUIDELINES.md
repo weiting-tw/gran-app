@@ -169,7 +169,8 @@
 | `assets/hero-desktop.jpg` | `16:9` | 桌面／橫向主視覺背景（鏢盤靠右，左中留白給標題與卡片） |
 | `assets/hero-mobile.jpg` | `9:16` | 手機直向主視覺背景（鏢盤靠底，上中留白給 UI） |
 | `assets/app-icon.jpg` | `1:1` | 導覽列 Logo（取代 `🎯` emoji）、Favicon、PWA 圖示 |
-| `assets/trophy-badge.jpg` | `1:1` | `#screen-board` 排行榜空狀態與 `#screen-result` 結算視覺 |
+| `assets/trophy-badge.png` | `1:1` | 透明背景；`#screen-board` 排行榜標題／空狀態與 `#screen-result` 結算視覺 |
+| `assets/bg-ingame.jpg` | `16:9` | 遊戲中背景（`body.in-game`，進 `#screen-game` 時切換） |
 
 ### 雙版本背景切換 CSS
 
