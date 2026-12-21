@@ -5,12 +5,12 @@ import { drawDartboard } from './board/dartboard.js';
 import { createBoardTest } from './board/boardtest.js';
 import { createBridgeClient } from './board/bridge-client.js';
 import {
-  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked, isBoardSegment,
+  CONNECTION_KEY, loadConnection, saveConnection, validBridgeUrl, mixedContentBlocked, isBoardSegment, defaultBridgeUrl,
 } from './board/connection.js';
 import { leaderboards } from './stats.js';
 import { createMatchLog } from './match-log.js';
 import { $, $$, escapeHtml } from './ui/dom.js';
-import { playSound } from './ui/sound.js';
+import { playSound, gameSound } from './ui/sound.js';
 import {
   createQueue, isQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
   MIN_PLAYERS, REST_STREAK,
@@ -22,7 +22,35 @@ const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board', 'boardtest
 function show(name) {
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
   if (name !== 'game') setMoreOpen(false);
+  // the game screen has its own plain background (no dartboard art behind the on-screen board)
+  document.body.classList.toggle('in-game', name === 'game');
+  // every screen opens at its top, title in view
+  $('#screen-' + name).scrollTop = 0;
+  window.scrollTo({ top: 0 });
 }
+
+// ---------- small notice at the bottom (e.g. "game saved")
+/** @type {any} */
+let toastTimer = null;
+/** @param {string} text */
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3000);
+}
+
+// ---------- sound on / off (remembered)
+function renderMute() {
+  const muted = gameSound().muted;
+  const btn = $('#mute');
+  btn.textContent = muted ? '🔇' : '🔊';
+  btn.setAttribute('aria-pressed', String(muted));
+  btn.setAttribute('aria-label', muted ? '已靜音，點一下開啟音效' : '音效開著，點一下靜音');
+}
+$('#mute').addEventListener('click', () => { gameSound().setMuted(!gameSound().muted); renderMute(); });
+renderMute();
 
 /** MISS / UNDO live behind the "⋯" button on the game screen. @param {boolean} open */
 function setMoreOpen(open) {
@@ -216,7 +244,7 @@ function dispatch(event) {
     lastSavedAt = now;
   }
   for (const fx of result.effects) {
-    if (fx.kind === 'sound') playSound(fx.id);
+    if (fx.kind === 'sound') playSound(fx.id, event.kind === 'hit' ? event.segment : null);
     if (fx.kind === 'announce') announce(fx.text);
   }
   // a plain countdown second only changes the banner: skip rebuilding the
@@ -226,6 +254,7 @@ function dispatch(event) {
   if (onlyClock) renderBanner();
   else render();
   clearTimeout(resultTimer);
+  if (event.kind === 'changePlayer' && prev.phase === 'turnEnd' && state.phase === 'aiming') playSound('change');
   if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900);
 }
 
@@ -255,6 +284,7 @@ function renderBanner() {
 function render() {
   if (!state) return;
   const view = getGame(state.config.game).view;
+  $('#screen-game').dataset.category = isQueueMatch(state) ? 'party' : getGame(state.config.game).category;
   const timed = !!getGame(state.config.game).onTick;
   $('#btn-pause').hidden = !timed;
   $('#btn-pause').textContent = paused ? '▶ 繼續' : '⏸ 暫停';
@@ -447,12 +477,15 @@ function renderBoard() {
     section(t.title, t.rows.map((r) => ({ name: r.name, value: String(r.score) })));
   }
   $('#board-trophy').hidden = matchHistory.length > 0;
+  $('#board-empty').hidden = matchHistory.length > 0;
+  box.hidden = matchHistory.length === 0;
   $('#board-sync').textContent = matchHistory.length
     ? `共 ${matchHistory.length} 場${matchHistory.some((r) => !r.synced) ? '，部分還沒存到鏢板主機' : ''}`
     : '';
 }
 $('#open-board').addEventListener('click', () => { renderBoard(); show('board'); sendToBridge({ type: 'history' }); });
 $('#board-back').addEventListener('click', () => show('menu'));
+$('#board-go').addEventListener('click', () => show('menu'));
 
 // ---------- Queue King session (web/queue.js holds the rules)
 const QUEUE_KEY = 'granboard.queue.v1';
@@ -642,7 +675,19 @@ $('#btn-more').addEventListener('click', () => setMoreOpen($('#more-actions').hi
 $('#btn-miss').addEventListener('click', () => dispatch({ kind: 'miss' }));
 $('#btn-undo').addEventListener('click', () => dispatch({ kind: 'undo' }));
 $('#btn-change').addEventListener('click', requestChangePlayer);
-$('#game-quit').addEventListener('click', leaveGame);
+// 結束 keeps the game saved (only a finished game is cleared), and says so
+function quitGame() {
+  if (!state || state.phase === 'gameEnd' || isQueueMatch(state)) return leaveGame();
+  state = null;
+  clearTimeout(pickerTimer);
+  $('#picker').hidden = true;
+  clearTimeout(resultTimer);
+  updateFreeze();
+  renderResumeBar();
+  show('menu');
+  toast('本局已自動暫存，可以在主選單按「繼續上一局」接著玩');
+}
+$('#game-quit').addEventListener('click', quitGame);
 $('#result-menu').addEventListener('click', leaveGame);
 $('#result-again').addEventListener('click', () => startGame(lastConfig));
 
@@ -778,13 +823,13 @@ function startConnection() {
   const { mode, bridgeUrl } = connection;
   if (mode === 'bridge') {
     if (mixedContentBlocked(location.protocol, bridgeUrl)) {
-      setStatus('橋接位址被瀏覽器擋下，點這裡設定', false);
+      setStatus('橋接位址被瀏覽器擋下', false);
     } else {
       setStatus('連線橋接中…', false);
       connectBridge(bridgeUrl);
     }
   } else if (mode === 'bluetooth') {
-    setStatus(bluetoothSupported() ? '藍牙未連線，點這裡連線' : '這個瀏覽器不支援藍牙', false);
+    setStatus('藍牙未連線', false); // why Bluetooth can't be used here is the hint's job, said once
   } else {
     setStatus('模擬模式', false);
   }
@@ -811,7 +856,7 @@ async function connectBluetooth() {
     btBoard = null;
     const err = /** @type {any} */ (e);
     const cancelled = err && err.name === 'NotFoundError';
-    setStatus(cancelled ? '藍牙未連線，點這裡連線' : '藍牙連線失敗，點這裡重試', false);
+    setStatus(cancelled ? '藍牙未連線' : '藍牙連線失敗', false);
     setConnHint(cancelled
       ? '沒有選到鏢板。確認鏢板已開機、沒被其他手機或 App 連著，再按一次。'
       : `連線失敗：${err && err.message ? err.message : err}`);
@@ -819,22 +864,26 @@ async function connectBluetooth() {
 }
 
 /**
- * Connection hint. Parts wrapped in `backticks` become <code>: a URL stays on one line,
- * a command (has spaces) may wrap only between its words.
- * @param {string} text
+ * Text with `backtick` parts: an address becomes <code> on one line, a command (has spaces)
+ * becomes <code> that wraps only between words, any other part (a key word such as 藍牙直連)
+ * just never breaks in the middle.
+ * @param {HTMLElement} el @param {string} text
  */
-function setConnHint(text) {
-  const el = $('#conn-hint');
+function setRichText(el, text) {
   el.textContent = '';
   text.split('`').forEach((part, i) => {
     if (!part) return;
     if (i % 2 === 0) { el.appendChild(document.createTextNode(part)); return; }
-    const code = document.createElement('code');
-    code.textContent = part;
-    if (part.includes(' ')) code.className = 'cmd';
-    el.appendChild(code);
+    const isCode = part.includes('://') || part.includes(' ') || part.includes('.');
+    const node = document.createElement(isCode ? 'code' : 'span');
+    node.textContent = part;
+    if (!isCode) node.className = 'nw';
+    else if (part.includes(' ')) node.className = 'cmd';
+    el.appendChild(node);
   });
 }
+/** @param {string} text */
+const setConnHint = (text) => setRichText($('#conn-hint'), text);
 
 function renderConnPanel() {
   const { mode, bridgeUrl } = connection;
@@ -844,15 +893,17 @@ function renderConnPanel() {
   $('#conn-bt').hidden = mode !== 'bluetooth';
   $('#conn-bridge').hidden = mode !== 'bridge';
   if (document.activeElement !== $('#conn-url')) $('#conn-url').value = bridgeUrl;
+  // the box starts with the same address this note names
+  setRichText($('#conn-bridge-note'), `Pi 上橋接程式的位址。預設是 \`${defaultBridgeUrl(location)}\`，在 Pi 本機的 kiosk 開時就是 \`ws://localhost:8765\`。`);
   $('#conn-bt-connect').disabled = !bluetoothSupported();
   $('#conn-bt-connect').textContent = btBoard ? `重新選擇鏢板（目前：${btBoard.name}）` : '連線鏢板';
   let hint = '';
   if (mode === 'bluetooth' && !bluetoothSupported()) {
     hint = window.isSecureContext
-      ? '這個瀏覽器不支援藍牙直連，請用電腦或 Android 的 Chrome／Edge（iPhone、iPad 不支援）。'
-      : '藍牙直連只能在 https 或 localhost 網址使用。';
+      ? '這個瀏覽器不能用`藍牙直連`，請用電腦或 Android 的 Chrome／Edge（iPhone、iPad 不支援）。'
+      : '`藍牙直連`只能在 https 或 localhost 網址使用。';
   } else if (mode === 'bridge' && mixedContentBlocked(location.protocol, bridgeUrl)) {
-    hint = 'https 網頁不能連 ws:// 的橋接。請改用藍牙直連，或在 Pi 上開 `http://localhost:8000`。';
+    hint = 'https 網頁不能連 `ws://` 的橋接。請改用`藍牙直連`，或在 Pi 上開 `http://localhost:8000`。';
   } else if (mode === 'bridge' && !/^wss?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(bridgeUrl)) {
     hint = `從別台裝置連 Pi 橋接時，Pi 上要這樣啟動：\`bridge.py --host 0.0.0.0 --allow-origin\` \`${location.origin}\``;
   } else if (mode === 'sim') {

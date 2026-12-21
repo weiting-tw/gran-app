@@ -21,6 +21,7 @@
     <span id="board-short">未連線</span>
     <span class="gear" aria-hidden="true">⚙</span>
   </button>
+  <button id="mute" class="icon-btn" aria-pressed="false" aria-label="音效開著，點一下靜音" title="音效">🔊</button>
 </header>
 
 <!-- 待機 / 選遊戲 -->
@@ -30,11 +31,12 @@
   <button id="open-board" class="small-btn">🏆 排行榜</button>
   <div id="resume-bar" hidden>
     <span id="resume-text"></span>
-    <button id="resume-go" class="big-btn primary">繼續上一局</button>
-    <button id="resume-drop" class="big-btn ghost">放棄</button>
+    <button id="resume-go" class="small-btn primary">繼續上一局</button>
+    <button id="resume-drop" class="small-btn">放棄</button>
   </div>
 
-  <div class="category">
+  <div id="menu-cats">
+  <div class="category" data-span="3">
     <h3 class="category-title">CLASSIC 經典競技</h3>
     <div class="game-cards">
       <button class="game-card" data-game="countup">
@@ -52,14 +54,14 @@
     </div>
   </div>
 
-  <div class="category">
+  <div class="category" data-span="1">
     <h3 class="category-title">BATTLE 對戰競技</h3>
     <div class="game-cards">
       <button class="game-card" data-game="steal"><span class="game-name"><span class="game-en">Steal</span><span class="game-zh">竊分大盜</span></span><span class="game-desc"><span class="phrase">Double / Triple 偷首富的分</span> · <span class="phrase">2–4 人</span></span></button>
     </div>
   </div>
 
-  <div class="category">
+  <div class="category" data-span="2">
     <h3 class="category-title">ARCADE 街機娛樂</h3>
     <div class="game-cards">
       <button class="game-card" data-game="balloon"><span class="game-name"><span class="game-en">Balloon Pop</span><span class="game-zh">吹氣球</span></span><span class="game-desc"><span class="phrase">灌氣到 100</span> · <span class="phrase">BULL 放對手的氣</span> · <span class="phrase">2–4 人</span></span></button>
@@ -67,7 +69,7 @@
     </div>
   </div>
 
-  <div class="category">
+  <div class="category" data-span="3">
     <h3 class="category-title">PARTY 派對互動</h3>
     <div class="game-cards">
       <button class="game-card" id="open-queue"><span class="game-name"><span class="game-en">Queue King</span><span class="game-zh">排隊擂台</span></span><span class="game-desc"><span class="phrase">多人排隊</span> · <span class="phrase">輸家下場、勝者續打</span> · <span class="phrase">3 人以上</span></span></button>
@@ -76,18 +78,19 @@
     </div>
   </div>
 
-  <div class="category">
+  <div class="category" data-span="1">
     <h3 class="category-title">SKILL 技巧挑戰</h3>
     <div class="game-cards">
       <button class="game-card" data-game="random3"><span class="game-name"><span class="game-en">Random 3</span><span class="game-zh">隨機三目標</span></span><span class="game-desc"><span class="phrase">每回合 3 個目標依序打</span> · <span class="phrase">1–4 人</span></span></button>
     </div>
   </div>
 
-  <div class="category">
+  <div class="category" data-span="1">
     <h3 class="category-title">CUSTOM 自訂遊戲</h3>
     <div class="game-cards">
       <div class="game-card soon"><span class="game-name"><span class="game-en">Custom</span><span class="game-zh">自訂規則</span></span><span class="game-desc"><span class="phrase">即將推出</span></span></div>
     </div>
+  </div>
   </div>
 </section>
 
@@ -118,6 +121,7 @@
       <button data-score="701">701</button>
     </div>
   </div>
+  <div class="row-label">玩家名稱</div>
   <div id="name-inputs"></div>
   <label id="double-out-row" class="check-row" data-games="501" hidden>
     <input type="checkbox" id="double-out"> Double Out（必須以 Double 結尾）
@@ -174,10 +178,14 @@
 
 <!-- 排行榜 -->
 <section id="screen-board" class="screen">
-  <img id="board-trophy" class="trophy-art" src="assets/trophy-badge.jpg" alt="" width="160" height="160" hidden>
-  <h1>🏆 排行榜</h1>
+  <img id="board-trophy" class="trophy-art" src="assets/trophy-badge.png" alt="" width="160" height="160" hidden>
+  <h1>排行榜</h1>
   <p id="board-sync" class="subtitle"></p>
   <div id="board-content"></div>
+  <div id="board-empty" hidden>
+    <p class="subtitle">還沒有比賽紀錄，打完一局就會出現在這裡</p>
+    <button id="board-go" class="big-btn accent">去選遊戲</button>
+  </div>
   <div class="actions">
     <button id="board-back" class="big-btn ghost">回主選單</button>
   </div>
@@ -202,7 +210,7 @@
   </div>
  </div>
   <div id="sim-panel">
-    <div class="sim-title">模擬鏢盤（點區塊注入命中）</div>
+    <div class="sim-title">模擬鏢盤（點擊記分）</div>
     <div id="sim-board"></div>
   </div>
   <div class="actions game-actions">
@@ -217,7 +225,7 @@
 
 <!-- 結算 -->
 <section id="screen-result" class="screen">
-  <img class="trophy-art" src="assets/trophy-badge.jpg" alt="" width="160" height="160">
+  <img class="trophy-art" src="assets/trophy-badge.png" alt="" width="160" height="160">
   <h1 id="result-title">結算</h1>
   <p id="result-note" class="subtitle"></p>
   <div id="result-list"></div>
@@ -264,7 +272,7 @@
       <button id="conn-bt-connect" class="big-btn">連線鏢板</button>
     </div>
     <div id="conn-bridge">
-      <p>Pi 上的橋接程式（kiosk 預設 ws://localhost:8765）。</p>
+      <p id="conn-bridge-note"></p>
       <div class="conn-row">
         <input id="conn-url" type="text" inputmode="url" spellcheck="false" autocomplete="off" aria-label="橋接位址">
         <button id="conn-url-save" class="small-btn">套用</button>
@@ -275,9 +283,11 @@
     <label class="check-row conn-sim">
       <input type="checkbox" id="sim-show" checked> 對戰畫面顯示模擬鏢盤（點區塊就能記分）
     </label>
-    <button id="conn-close" class="big-btn ghost">關閉</button>
+    <button id="conn-close" class="small-btn conn-close">關閉</button>
   </div>
 </div>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script type="module" src="app.js"></script>
 </body>
