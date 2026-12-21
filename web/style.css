@@ -340,11 +340,11 @@ body.sim-off #sim-panel { display: none; }
   border: 2px solid var(--border-accent); background: var(--bg-base); color: #fff; user-select: text;
 }
 #conn-hint { color: #ffcc80; min-height: 1.4em; line-height: 1.6; }
-#conn-hint code {
+#conn-hint code, #conn-bridge-note code {
   font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; white-space: nowrap;
   background: rgba(255, 255, 255, .08); border-radius: 6px; padding: 1px 6px;
 }
-#conn-hint code.cmd { white-space: normal; }
+#conn-hint code.cmd, #conn-bridge-note code.cmd { white-space: normal; }
 #conn-hint:empty { display: none; }
 .conn-sim { margin: 0; font-size: inherit; }
 

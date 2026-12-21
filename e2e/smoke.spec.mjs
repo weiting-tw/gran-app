@@ -390,3 +390,16 @@ test('an empty leaderboard points to the games; connection settings use plain wo
   expect(await page.locator('#conn').innerText()).not.toContain('點這裡');
   expect(await page.locator('header').innerText()).not.toContain('點這裡');
 });
+
+test('addresses in the connection settings never break in the middle', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#conn-open');
+  await page.click('#conn-modes button[data-mode="bridge"]');
+  const codes = page.locator('#conn-bridge-note code');
+  await expect(codes.first()).toBeVisible();
+  for (const code of await codes.all()) {
+    const lines = await code.evaluate((el) => el.getClientRects().length);
+    expect(lines, `${await code.textContent()} on one line`).toBe(1);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll').toBe(true);
+});
