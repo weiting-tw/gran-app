@@ -66,6 +66,10 @@
   --good: #2BFF9E;
   --ink: 10 3 20; --shade: 6 1 14; --gold: 246 255 0; --line: 157 77 255; --alarm: 255 20 80;
   --hit-double: #00F0FF; --hit-triple: #F6FF00; --hit-bull: #FF2BD6; --hit-dbull: #FF2BD6; --hit-miss: #a58bd0;
+  /* the same photos, turned purple */
+  --art-wide: linear-gradient(rgba(74, 8, 120, .55), rgba(40, 0, 80, .5)), url("assets/hero-desktop.jpg");
+  --art-tall: linear-gradient(rgba(74, 8, 120, .55), rgba(40, 0, 80, .5)), url("assets/hero-mobile.jpg");
+  --art-game: linear-gradient(rgba(74, 8, 120, .55), rgba(40, 0, 80, .5)), url("assets/bg-ingame.jpg");
 }
 [data-theme="pixel"] {
   --bg-base: #101820;
@@ -489,7 +493,7 @@ body.sim-off #sim-panel { display: none; }
 
 /* ---------- one-shot effects (web/ui/fx.js moves these with transform / opacity) */
 #fx { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; contain: strict; }
-#fx > * { position: absolute; pointer-events: none; }
+#fx > * { position: absolute; pointer-events: none; opacity: 0; } /* until its animation starts */
 .fx-float { font-size: clamp(26px, 5vh, 44px); font-weight: 700; color: var(--good); text-shadow: 0 2px 6px rgba(0, 0, 0, .6); white-space: nowrap; }
 .fx-float.minus { color: var(--bad); }
 .fx-fly { font-size: clamp(34px, 7vh, 60px); font-weight: 700; color: var(--accent-gold); text-shadow: 0 2px 8px rgba(0, 0, 0, .7); white-space: nowrap; }
