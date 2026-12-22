@@ -159,6 +159,23 @@ test('darts and undo in the middle of the effects all count, and the effects cle
   await expect(page.locator('#fx > *')).toHaveCount(0, { timeout: 6000 });
 });
 
+test('Chaos: hints and calls never move the on-screen board while someone is aiming at it', async ({ page }) => {
+  await page.setViewportSize(SIZE);
+  await page.goto('/');
+  await start(page, 'chaos', 2);
+  await page.click('#setup-start');
+  const board = () => page.locator('#sim-board svg').boundingBox();
+  const before = await board();
+  for (const n of [20, 5, 11]) {
+    await throwAt(page, n);
+    expect(await board(), `after a dart at ${n}`).toEqual(before);
+  }
+  await expect(page.locator('#hint'), 'the line under the darts is not behind the buttons').toBeInViewport({ ratio: 1 });
+  const hint = await page.locator('#hint').boundingBox();
+  const buttons = await page.locator('#btn-change').boundingBox();
+  expect(hint && buttons && hint.y + hint.height <= buttons.y + 1).toBeTruthy();
+});
+
 test('leaving during the confetti: the buttons work at once and nothing falls on the menu', async ({ page }) => {
   await page.goto('/');
   await start(page, '501', 2);

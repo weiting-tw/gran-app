@@ -218,7 +218,6 @@
  <div id="game-main">
   <div id="game-top">
     <span id="round-label">ROUND 1 / 8</span>
-    <span id="announce" aria-live="assertive"></span>
     <button id="btn-pause" class="small-btn" hidden>⏸ 暫停</button>
     <button id="game-quit" class="small-btn">結束</button>
   </div>
@@ -319,6 +318,8 @@
   </div>
 </div>
 
+<!-- big calls during a game (TON, BUST, CHECKOUT) -->
+<div id="announce" aria-live="assertive"></div>
 <!-- one-shot effects (web/ui/fx.js): never catches a tap -->
 <div id="fx" aria-hidden="true"></div>
 

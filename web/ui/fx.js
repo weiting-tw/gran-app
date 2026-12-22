@@ -81,7 +81,7 @@ export function shake(el, delay = 0) {
 export function floatScore(card, diff, minusIsGood = false) {
   if (calm() || !diff) return;
   const c = centre(card);
-  spawn(`fx-float${diff < 0 && !minusIsGood ? ' minus' : ''}`, (diff > 0 ? '+' : '−') + Math.abs(diff), { x: c.x + c.w * 0.28, y: c.y }, [
+  spawn(`fx-float${diff < 0 && !minusIsGood ? ' minus' : ''}`, (diff > 0 ? '+' : '−') + Math.abs(diff), { x: c.x + c.w * 0.3, y: c.y - c.h * 0.22 }, [
     { transform: 'translate(-50%, 10px) scale(.6)', opacity: 0 },
     { transform: 'translate(-50%, -14px) scale(1.1)', opacity: 1, offset: 0.25 },
     { transform: 'translate(-50%, -30px) scale(1)', opacity: 1, offset: 0.7 },
