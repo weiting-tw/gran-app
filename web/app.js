@@ -297,6 +297,7 @@ function announce(...texts) {
 function stopAnnouncing() {
   clearTimeout(announceTimer);
   $('#announce').classList.remove('show');
+  $('#announce').textContent = '';
 }
 
 // ---------- rendering

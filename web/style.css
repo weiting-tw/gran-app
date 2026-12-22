@@ -172,8 +172,15 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 
 #game-top { width: 100%; display: flex; align-items: center; gap: 20px; }
 #round-label { font-size: 30px; font-weight: 700; color: var(--accent-gold); }
-#announce { flex: 1; text-align: center; font-size: 44px; font-weight: 700; color: var(--accent-primary);
-  opacity: 0; transition: opacity .2s; }
+#game-quit { margin-left: auto; }
+/* the big calls float over the top of the screen: long ones never push the scores or the
+   on-screen board around, and a tap goes straight through */
+#announce {
+  position: fixed; z-index: 31; top: 72px; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 94vw;
+  text-align: center; font-size: 44px; font-weight: 700; line-height: 1.25; color: var(--accent-gold); text-wrap: balance;
+  padding: 6px 32px; border-radius: 18px; background: var(--surface-solid); border: 3px solid var(--accent-gold);
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
 #announce.show { opacity: 1; }
 @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
 
@@ -471,6 +478,9 @@ body.sim-off #sim-panel { display: none; }
   .segmented { margin-bottom: 16px; }
   .segmented.wide button { font-size: 26px; }
   #players { margin: 10px 0; }
+  #banner { font-size: 28px; line-height: 1.25; }
+  #hint { font-size: 22px; }
+  .meter, .meter-fill { width: 92px; height: 92px; }
   .player { padding: 10px 14px; }
   #game-table { font-size: 20px; margin: 0 0 4px; }
   #game-table td { font-size: 22px; }
@@ -526,7 +536,7 @@ body.sim-off #sim-panel { display: none; }
   #screen-game.active { flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; }
   #game-top { flex-wrap: wrap; gap: 8px; }
   #round-label { font-size: 18px; }
-  #announce { font-size: 26px; }
+  #announce { font-size: 26px; top: 64px; padding: 4px 18px; border-width: 2px; }
   #banner { font-size: 22px; padding: 4px 12px; text-align: center; }
   #players { gap: 8px; margin: 10px 0; }
   .player { flex: 1 1 calc(50% - 8px); min-width: 130px; padding: 8px; border-width: 3px; border-radius: 14px; }
