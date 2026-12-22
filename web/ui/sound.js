@@ -1,18 +1,75 @@
-// Game sounds synthesised with Web Audio: no audio files, so they work offline on the Pi.
-// Effects name them by id; a hit's sound depends on the dart (single / double / triple / bull).
-// Mute is remembered in localStorage.
+// Plays the game's sounds (web/ui/cues.js) with Web Audio, and speaks short lines.
+// Mute is remembered in localStorage. Nothing here throws: without audio the game just plays silently.
+
+import { ARCADE_KIT, cue } from './cues.js';
+
+/** @typedef {import('./cues.js').Note} Note */
+/** @typedef {import('./cues.js').CueInfo} CueInfo */
 
 export const MUTE_KEY = 'granboard.muted';
+const FLOOR = 0.0001; // exponential ramps can't reach zero
 
-/**
- * @typedef {object} ToneOpts
- * @property {number} freq       start frequency (Hz)
- * @property {number} [to]       end frequency, swept exponentially
- * @property {number} [dur]      seconds
- * @property {number} [delay]    seconds from now
- * @property {OscillatorType} [type]
- * @property {number} [gain]
- */
+/** One second of white noise, made once per audio context. @type {WeakMap<BaseAudioContext, AudioBuffer>} */
+const noiseBuffers = new WeakMap();
+/** @param {BaseAudioContext} ctx */
+function whiteNoise(ctx) {
+  let buffer = noiseBuffers.get(ctx);
+  if (!buffer) {
+    buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    noiseBuffers.set(ctx, buffer);
+  }
+  return buffer;
+}
+
+/** Where every note goes: a limiter, so a triple, a call and a fanfare on top of each other never crackle. @param {BaseAudioContext} ctx */
+export function createBus(ctx) {
+  const input = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -12;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.12;
+  input.connect(limiter).connect(ctx.destination);
+  return input;
+}
+
+/** Put a cue's notes on the clock. @param {BaseAudioContext} ctx @param {AudioNode} out @param {Note[]} notes @param {number} at */
+export function schedule(ctx, out, notes, at) {
+  for (const { kind = 'tone', freq, to, dur = 0.12, delay = 0, type = 'sine', filter = 'bandpass', gain = 0.18, attack = 0.008 } of notes) {
+    const t = at + delay;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(FLOOR, t);
+    env.gain.exponentialRampToValueAtTime(Math.max(FLOOR, gain), t + Math.min(attack, dur / 2));
+    env.gain.exponentialRampToValueAtTime(FLOOR, t + dur);
+    env.connect(out);
+    /** @type {AudioScheduledSourceNode} */
+    let source;
+    /** @type {AudioParam} */
+    let pitch;
+    if (kind === 'noise') {
+      const src = ctx.createBufferSource();
+      src.buffer = whiteNoise(ctx);
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = filter;
+      pitch = f.frequency;
+      src.connect(f).connect(env);
+      source = src;
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      pitch = osc.frequency;
+      osc.connect(env);
+      source = osc;
+    }
+    pitch.setValueAtTime(freq, t);
+    if (to) pitch.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+    source.start(t);
+    source.stop(t + dur + 0.02);
+  }
+}
 
 /**
  * @param {{ getItem: (k: string) => string | null, setItem: (k: string, v: string) => void } | null} store
@@ -20,6 +77,9 @@ export const MUTE_KEY = 'granboard.muted';
 export function createSound(store) {
   /** @type {AudioContext | null} */
   let ctx = null;
+  /** @type {GainNode | null} */
+  let bus = null;
+  let kit = ARCADE_KIT;
   let muted = false;
   try { muted = store?.getItem(MUTE_KEY) === '1'; } catch { /* storage blocked */ }
 
@@ -38,51 +98,31 @@ export function createSound(store) {
     }
   }
 
-  /** @param {ToneOpts} o */
-  function tone({ freq, to, dur = 0.12, delay = 0, type = 'sine', gain = 0.18 }) {
-    const a = audio();
-    if (!a) return;
+  /** Fade out whatever is still playing or waiting to play. */
+  function stop() {
+    if (!ctx || !bus) return;
+    const old = bus;
+    bus = null;
     try {
-      const t = a.currentTime + delay;
-      const osc = a.createOscillator();
-      const g = a.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, t);
-      if (to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(g).connect(a.destination);
-      osc.start(t);
-      osc.stop(t + dur + 0.02);
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      setTimeout(() => old.disconnect(), 200);
     } catch { /* audio unavailable */ }
   }
 
-  /** dull thud of a dart landing */
-  const thud = () => tone({ freq: 220, to: 90, dur: 0.12, type: 'triangle', gain: 0.32 });
-
   return {
-    /** single 1, double 2, triple 3: the thud plus a rising chime per multiplier step @param {1 | 2 | 3} mult */
-    hit(mult) {
-      thud();
-      const notes = [880, 1175, 1568].slice(0, mult - 1);
-      notes.forEach((f, i) => tone({ freq: f, dur: 0.09, delay: 0.06 + i * 0.06, type: 'square', gain: 0.07 }));
+    /** @param {string} id see web/ui/cues.js; unknown ids are ignored @param {CueInfo} [info] @param {number} [delay] seconds */
+    play(id, info = {}, delay = 0) {
+      const notes = cue(id, kit, info);
+      const a = notes.length ? audio() : null;
+      if (!a) return;
+      try {
+        bus = bus || createBus(a);
+        schedule(a, bus, notes, a.currentTime + delay);
+      } catch { /* audio unavailable */ }
     },
-    /** @param {boolean} double */
-    bull(double) {
-      thud();
-      [1319, 1760].forEach((f) => tone({ freq: f, dur: 0.22, delay: 0.05, type: 'triangle', gain: 0.1 }));
-      if (double) [2093, 2637].forEach((f, i) => tone({ freq: f, dur: 0.12, delay: 0.2 + i * 0.07, type: 'square', gain: 0.06 }));
-    },
-    /** a rising run for bulls in a row */
-    bullStreak: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone({ freq: f, dur: 0.14, delay: 0.25 + i * 0.09, type: 'triangle', gain: 0.12 })),
-    miss: () => tone({ freq: 300, to: 110, dur: 0.3, type: 'triangle', gain: 0.18 }),
-    undo: () => tone({ freq: 620, to: 380, dur: 0.1, type: 'square', gain: 0.07 }),
-    change: () => { tone({ freq: 523, dur: 0.08, type: 'triangle', gain: 0.12 }); tone({ freq: 784, dur: 0.1, delay: 0.08, type: 'triangle', gain: 0.12 }); },
-    turnEnd: () => tone({ freq: 660, dur: 0.1, type: 'sine', gain: 0.1 }),
-    bust: () => { tone({ freq: 160, dur: 0.3, type: 'square', gain: 0.08 }); tone({ freq: 120, dur: 0.4, delay: 0.15, type: 'square', gain: 0.08 }); },
-    heartbeat: () => { tone({ freq: 70, dur: 0.1, gain: 0.35 }); tone({ freq: 60, dur: 0.12, delay: 0.16, gain: 0.35 }); },
-    win: () => [523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, dur: 0.22, delay: i * 0.14, type: 'triangle', gain: 0.14 })),
+    stop,
+    /** The theme's own sound. @param {import('./cues.js').Kit} next */
+    setKit(next) { kit = next; },
     /**
      * Say a short line out loud, if this device has a Chinese voice (a bare Pi has none:
      * the sound and the big text still make the call).
@@ -107,6 +147,7 @@ export function createSound(store) {
     setMuted(on) {
       muted = on;
       try { store?.setItem(MUTE_KEY, on ? '1' : '0'); } catch { /* storage blocked */ }
+      if (on) stop(); // nothing left over to finish when the sound comes back on
       if (on && ctx) ctx.suspend().catch(() => {});
       if (on && typeof window !== 'undefined') window.speechSynthesis?.cancel();
     },
@@ -126,20 +167,4 @@ export function gameSound() {
     if (typeof window !== 'undefined') window.speechSynthesis?.getVoices(); // the voice list loads in the background
   }
   return shared;
-}
-
-/**
- * Play a sound effect by id; unknown ids are ignored.
- * @param {string} id
- * @param {{ section?: number, segType?: string } | null} [dart] the dart that caused a 'hit'
- */
-export function playSound(id, dart = null) {
-  const s = gameSound();
-  if (id === 'hit') {
-    if (dart?.section === 25) return s.bull(dart.segType === 'double');
-    return s.hit(dart?.segType === 'triple' ? 3 : dart?.segType === 'double' ? 2 : 1);
-  }
-  /** @type {Record<string, () => void>} */
-  const byId = { miss: s.miss, undo: s.undo, change: s.change, turnEnd: s.turnEnd, bust: s.bust, heartbeat: s.heartbeat, win: s.win, bullStreak: s.bullStreak };
-  if (Object.hasOwn(byId, id)) byId[id]();
 }

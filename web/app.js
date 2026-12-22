@@ -10,8 +10,10 @@ import {
 import { leaderboards } from './stats.js';
 import { createMatchLog } from './match-log.js';
 import { $, $$, escapeHtml } from './ui/dom.js';
-import { playSound, gameSound } from './ui/sound.js';
-import { clearFx, confetti, floatScore, playAnimations, pop, slideIn, stamp } from './ui/fx.js';
+import { gameSound } from './ui/sound.js';
+import { band, champion, clearFx, floatScore, impact, playAnimations, pop, setMotion, slideIn, stamp, turnTotal } from './ui/fx.js';
+import { dartTier, isLastRound, shownScore, turnGain, turnTier } from './ui/moments.js';
+import { THEMES, savedTheme, saveTheme, themeById } from './ui/themes.js';
 import {
   createQueue, isQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
   MIN_PLAYERS, REST_STREAK,
@@ -22,6 +24,7 @@ const store = window.localStorage;
 const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board', 'boardtest'];
 function show(name) {
   clearFx();
+  if ($('#screen-result').classList.contains('active')) gameSound().stop(); // no fanfare over the next game
   if (name !== 'game') stopAnnouncing();
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
   if (name !== 'game') setMoreOpen(false);
@@ -54,6 +57,33 @@ function renderMute() {
 }
 $('#mute').addEventListener('click', () => { gameSound().setMuted(!gameSound().muted); renderMute(); });
 renderMute();
+
+// ---------- theme: colours (CSS), sounds and motion change together (web/ui/themes.js)
+/** @param {import('./ui/themes.js').Theme} theme */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme.id;
+  $('meta[name="theme-color"]').content = theme.chrome;
+  gameSound().setKit(theme.sound);
+  setMotion(theme.motion);
+  for (const b of $$('#theme-list button')) b.setAttribute('aria-pressed', String(b.dataset.theme === theme.id));
+}
+for (const theme of THEMES) {
+  const b = document.createElement('button');
+  b.className = 'theme-card';
+  b.dataset.theme = theme.id;
+  b.innerHTML = '<span class="theme-swatch" aria-hidden="true"><i></i><i></i><i></i></span>'
+    + `<span class="theme-name">${escapeHtml(theme.name)}</span><span class="theme-note">${escapeHtml(theme.note)}</span>`;
+  b.addEventListener('click', () => {
+    applyTheme(themeById(theme.id));
+    saveTheme(store, theme);
+    gameSound().play('start'); // hear it as well as see it
+  });
+  $('#theme-list').appendChild(b);
+}
+$('#theme-open').hidden = THEMES.length < 2;
+$('#theme-open').addEventListener('click', () => { $('#theme').hidden = false; });
+$('#theme-close').addEventListener('click', () => { $('#theme').hidden = true; });
+applyTheme(savedTheme(store));
 
 /** MISS / UNDO live behind the "⋯" button on the game screen. @param {boolean} open */
 function setMoreOpen(open) {
@@ -178,6 +208,9 @@ function startGame(config) {
   saveGame(store, state);
   show('game');
   render();
+  noteTurnStart(true);
+  gameSound().play('start');
+  callTurn(null, state);
   for (const fx of started.effects) if (fx.kind === 'announce') announce(fx.text); // Chaos's first card
 }
 
@@ -213,6 +246,7 @@ $('#resume-go').addEventListener('click', () => {
   pendingChangeUntil = 0;
   show('game');
   render();
+  noteTurnStart(true);
 });
 $('#resume-drop').addEventListener('click', () => { clearGame(store); renderResumeBar(); });
 renderResumeBar();
@@ -238,10 +272,46 @@ function requestChangePlayer() {
   dispatch({ kind: 'changePlayer' });
 }
 
+// ---------- the big moments: a dart lands, a turn ends, the next player steps up
+/** what each player had when their turn began, so undo finds the right one again @type {Map<string, number | null>} */
+const turnStarts = new Map();
+const turnKey = (s) => `${s.g.leg ?? 1}:${s.round}:${s.current}`;
+/** @param {boolean} [fresh] a game just started or came back from the menu */
+function noteTurnStart(fresh = false) {
+  if (fresh) turnStarts.clear();
+  if (state && state.phase === 'aiming' && state.darts.length === 0) turnStarts.set(turnKey(state), shownScore(state));
+}
+
+/** @param {any} prev the state before; null when the game starts @param {any} now */
+function newRound(prev, now) {
+  const { view } = getGame(now.config.game);
+  const label = view.roundLabel(now);
+  if (prev && view.roundLabel(prev) === label) return { label, round: /** @type {const} */ ('') };
+  return { label, round: isLastRound(label) && !!prev ? /** @type {const} */ ('last') : /** @type {const} */ ('new') };
+}
+
+/** The band that says whose turn it is; a new round is named too. @param {any} prev @param {any} now */
+function callTurn(prev, now) {
+  const p = now.players[now.current];
+  const { label, round } = newRound(prev, now);
+  const roundText = round === 'last' ? `${label} · 最後一回合` : round ? label : '';
+  if (now.players.length === 1) {
+    if (roundText) band(roundText, '', p.color, round === 'last');
+  } else band(`${p.name} 上場`, roundText, p.color, round === 'last');
+}
+
+/** @param {any} dart @param {string | undefined} ring which single: inside or outside the triples @param {number} nth */
+function showDart(dart, ring, nth) {
+  const tier = dartTier(dart);
+  const area = ['', ring ? `-${ring}` : '-outer'].map((end) => $(`#sim-board [data-key="${dart.section}-${dart.segType}${end}"]`)).find(Boolean) ?? null;
+  impact({ svg: $('#sim-board svg'), area, chip: $('#darts').children[nth], tier, label: tier === 'dbull' ? 'D-BULL' : tier === 'bull' ? 'BULL' : dart.shortName });
+}
+
 // ---------- engine dispatch + effects
 const TICK_SAVE_MS = 5000;
 let lastSavedAt = 0;
-function dispatch(event) {
+/** @param {import('./engine/types.js').GameEvent} event @param {string} [ring] for a single: 'inner' | 'outer', when known */
+function dispatch(event, ring) {
   if (!state) return;
   // the game is over: a stray dart or RESET on the result screen must not touch it
   if (state.phase === 'gameEnd' && event.kind !== 'undo') return;
@@ -257,10 +327,15 @@ function dispatch(event) {
     saveGame(store, state);
     lastSavedAt = now;
   }
-  for (const fx of result.effects) {
-    if (fx.kind === 'sound') playSound(fx.id, event.kind === 'hit' ? event.segment : null);
-    if (fx.kind === 'voice') gameSound().say(fx.text);
+  const turnOver = event.kind !== 'undo' && prev.phase !== 'turnEnd' && state.phase === 'turnEnd';
+  const gain = turnOver ? turnGain(state, turnStarts.get(turnKey(state)) ?? null) : null;
+  const turn = turnTier(gain ?? 0);
+  const nth = prev.phase === 'aiming' ? prev.darts.length : 0;
+  // each sound once: changing early counts several misses in one go
+  for (const id of new Set(result.effects.flatMap((fx) => (fx.kind === 'sound' ? [fx.id] : [])))) {
+    gameSound().play(id, { tier: event.kind === 'hit' ? dartTier(event.segment) : 'single', nth, turn });
   }
+  for (const fx of result.effects) if (fx.kind === 'voice') gameSound().say(fx.text);
   const calls = result.effects.flatMap((fx) => (fx.kind === 'announce' ? [fx.text] : []));
   if (calls.length) announce(...calls);
   // a plain countdown second only changes the banner: skip rebuilding the
@@ -273,8 +348,15 @@ function dispatch(event) {
     card: (id) => /** @type {HTMLElement | null} */ ($('#players').children[state?.players.findIndex((p) => p.id === id) ?? -1] ?? null),
     over: state.phase === 'gameEnd',
   });
+  if (event.kind === 'hit') showDart(event.segment, ring, nth);
+  if (event.kind === 'miss') showDart({ section: 0, segType: 'miss', value: 0 }, undefined, nth);
+  if (gain !== null) turnTotal($('#darts'), `本回合 ${getGame(state.config.game).view.countsDown ? '−' : '+'}${gain}`, turn);
+  if (event.kind === 'changePlayer' && prev.phase === 'turnEnd' && state.phase === 'aiming') {
+    gameSound().play('change', { seat: state.current, round: newRound(prev, state).round });
+    callTurn(prev, state);
+  }
+  noteTurnStart();
   clearTimeout(resultTimer);
-  if (event.kind === 'changePlayer' && prev.phase === 'turnEnd' && state.phase === 'aiming') playSound('change');
   // let the last calls be read before the results come up
   if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900 + CALL_MS * Math.max(0, calls.length - 1));
 }
@@ -372,7 +454,7 @@ function render(motion = 'still') {
   while (darts.children.length < 3) darts.appendChild(document.createElement('div'));
   for (let i = 0; i < 3; i++) {
     const d = state.darts[i];
-    darts.children[i].className = 'dart' + (d ? ' filled' + (d.value === 0 ? ' miss' : '') : '');
+    darts.children[i].className = 'dart' + (d ? ` filled ${dartTier(d)}` : '');
     setText(darts.children[i], d ? d.shortName : '·');
   }
 
@@ -550,14 +632,16 @@ function setChampion(label, winners) {
   $('#champion-name').style.color = winners.length === 1 && winners[0].color ? winners[0].color : '';
 }
 
-/** The results come in from last place up, then the champion. The buttons work all along. @param {boolean} party */
+/** The results come in from last place up over a drum roll, then the champion. The buttons work all along. @param {boolean} party */
 function playResult(party) {
   const rows = [...$('#result-list').children];
-  const step = Math.min(130, 700 / Math.max(1, rows.length));
-  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, y: 28, duration: 320 }));
-  const after = rows.length * step;
-  slideIn($('#champion'), { delay: after, y: 40, duration: 420 });
-  if (party) confetti(after);
+  const step = Math.min(220, 900 / Math.max(1, rows.length));
+  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, x: i % 2 ? 60 : -60, y: 0, duration: 320 }));
+  const after = party ? Math.max(650, rows.length * step) : 150;
+  if (party) gameSound().play('results', { rows: rows.length, step: step / 1000, dur: after / 1000 });
+  gameSound().play('champion', { party }, after / 1000 + 0.3); // as the trophy lands
+  slideIn($('#champion-label'), { delay: after, y: 0, duration: 300 });
+  champion({ trophy: $('#champion .trophy-art'), name: $('#champion-name'), rays: $('#champion-rays'), first: rows[0] }, { delay: after, party });
 }
 
 // ---------- match history & leaderboards (local + SQLite on the bridge)
@@ -809,7 +893,7 @@ $('#result-menu').addEventListener('click', leaveGame);
 $('#result-again').addEventListener('click', () => startGame(lastConfig));
 
 // ---------- simulated dartboard (clickable SVG)
-$('#sim-board').appendChild(drawDartboard((section, segType) => dispatch({ kind: 'hit', segment: makeSegment(section, segType) })));
+$('#sim-board').appendChild(drawDartboard((section, segType, ring) => dispatch({ kind: 'hit', segment: makeSegment(section, segType) }, ring)));
 
 // the on-screen board hides itself once a real board is connected (it would take
 // half the screen), unless someone switched it on or off by hand
@@ -894,9 +978,9 @@ $('#bt-copy').addEventListener('click', async () => {
   setTimeout(() => { btn.textContent = '複製紀錄'; }, 2000);
 });
 
-function onBoardHit(section, segType) {
+function onBoardHit(section, segType, ring) {
   if (!isBoardSegment(section, segType)) return; // never trust the wire blindly
-  dispatch({ kind: 'hit', segment: makeSegment(section, segType) });
+  dispatch({ kind: 'hit', segment: makeSegment(section, segType) }, ring === 'inner' ? 'inner' : 'outer');
 }
 
 /** A message from the Pi bridge: board state, darts, RESET, or match history. */
@@ -964,7 +1048,7 @@ async function connectBluetooth() {
       onEvent: (ev) => {
         if (testing()) return;
         if (ev.kind === 'reset') requestChangePlayer();
-        else onBoardHit(ev.section, ev.segType);
+        else onBoardHit(ev.section, ev.segType, ev.ring);
       },
       onConnection: (c) => onBoardConnection(c, `鏢板已連線（藍牙：${btBoard ? btBoard.name : 'GranBoard'}）`),
     });

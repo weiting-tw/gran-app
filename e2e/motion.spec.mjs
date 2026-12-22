@@ -26,6 +26,29 @@ const start = async (/** @type {any} */ page, /** @type {string} */ game, /** @t
 
 /** @type {Record<string, (page: any) => Promise<void>>} */
 const SCENES = {
+  // the three moments every game has: a dart lands, a turn ends and the next begins, the results
+  async moments(page) {
+    await start(page, 'countup', 3);
+    await page.click('#rounds button[data-rounds="4"]');
+    await page.click('#setup-start');
+    await look(page, 1200);
+    await throwAt(page, 20, 1); await look(page, 900);
+    await throwAt(page, 16, 0); await look(page);
+    await throwAt(page, 19, 2); await look(page, 2000);
+    await change(page); await look(page, 700);
+    await throwAt(page, 25); await look(page);
+    await page.locator('#sim-board circle').nth(1).dispatchEvent('click'); await look(page);
+    await pressMiss(page); await look(page, 1800);
+    await change(page); await look(page, 700);
+    for (let i = 0; i < 3; i++) { await throwAt(page, 20, 2); await look(page, 700); }
+    await look(page, 1600);
+    for (let i = 0; i < 3; i++) { await page.click('#btn-change'); await missTurn(page); }
+    await missTurn(page); await missTurn(page); // into the last round
+    await look(page, 900);
+    await missTurn(page); await missTurn(page); await missTurn(page);
+    await expect(page.locator('#screen-result')).toHaveClass(/active/);
+    await look(page, 5000);
+  },
   async cricket(page) {
     await start(page, 'cricket', 2);
     await page.click('#setup-start');
@@ -122,6 +145,7 @@ const SCENES = {
 
 for (const [name, play] of Object.entries(SCENES)) {
   test(`motion: ${name}`, async ({ browser, baseURL }) => {
+    test.setTimeout(60_000);
     mkdirSync(OUT, { recursive: true });
     const context = await browser.newContext({ baseURL, viewport: SIZE, recordVideo: { dir: `${OUT}/video`, size: SIZE } });
     await context.addInitScript(() => { Math.random = () => 0.4242; }); // the same game every time
@@ -157,6 +181,29 @@ test('darts and undo in the middle of the effects all count, and the effects cle
   await throwAt(page, 20, 1);
   await expect(page.locator('#players .pscore').nth(1)).toHaveText('20');
   await expect(page.locator('#fx > *')).toHaveCount(0, { timeout: 6000 });
+});
+
+test('each dart lights its own area and calls its name; the turn ends with its total, then the next player is called', async ({ page }) => {
+  await page.setViewportSize(SIZE);
+  await page.goto('/');
+  await start(page, 'countup', 2);
+  await page.click('#setup-start');
+  await expect(page.locator('.fx-band')).toContainText('P1 上場');
+  await throwAt(page, 20, 2);
+  await expect(page.locator('.fx-call.triple')).toHaveText(/TRIPLE\s*T20/);
+  const lit = await page.locator('.fx-lit .seg').getAttribute('data-key');
+  expect(lit).toBe('20-triple');
+  await throwAt(page, 16, 3);
+  await expect(page.locator('.fx-lit .seg[data-key="16-single-inner"]')).toHaveCount(1);
+  await throwAt(page, 1, 1);
+  await expect(page.locator('.fx-total')).toHaveText('本回合 +77');
+  await page.click('#btn-change');
+  await expect(page.locator('.fx-band')).toContainText('P2 上場');
+  await expect(page.locator('.fx-band')).not.toContainText('ROUND'); // still the same round
+  // undo back into P1's turn, then finish it again: the total still counts from where P1 began
+  await pressUndo(page); await pressUndo(page);
+  await throwAt(page, 5, 1);
+  await expect(page.locator('.fx-total').last()).toHaveText('本回合 +81');
 });
 
 test('Chaos: hints and calls never move the on-screen board while someone is aiming at it', async ({ page }) => {

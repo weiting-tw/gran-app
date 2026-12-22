@@ -45,7 +45,7 @@ GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重�
                           ├─ web/queue.js         排隊擂台（勝者續打、名人堂）
                           ├─ web/stats.js         戰績與排行榜（本機 + 橋接 SQLite）
                           ├─ web/match-log.js     戰績存檔與同步到橋接
-                          ├─ web/ui/*.js          DOM 小工具、音效、一次性動畫（fx.js）
+                          ├─ web/ui/*.js          DOM 小工具、音效（cues.js、sound.js）、一次性動畫（fx.js）、主題（themes.js）
                           └─ web/app.js           畫面渲染 + 模擬鏢盤 + 把以上接起來
 tests/                   引擎單元測試（node --test）
 e2e/                     畫面煙霧測試（Playwright，模擬鏢盤）

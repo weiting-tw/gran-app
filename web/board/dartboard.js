@@ -15,7 +15,7 @@ function wedge(cx, cy, r0, r1, a0, a1) {
 
 /**
  * Draw the board. onHit is called when an area is clicked (left out: nothing is clickable).
- * @param {((section: number, segType: 'single' | 'double' | 'triple') => void)} [onHit]
+ * @param {((section: number, segType: 'single' | 'double' | 'triple', ring?: 'inner' | 'outer') => void)} [onHit]
  * @returns {SVGSVGElement}
  */
 export function drawDartboard(onHit) {
@@ -34,7 +34,7 @@ export function drawDartboard(onHit) {
       path.setAttribute('fill', colored ? (i % 2 ? '#2e7d32' : '#c62828') : (i % 2 ? '#e8dcc0' : '#222'));
       path.setAttribute('class', 'seg');
       path.dataset.key = segmentKey(num, segType, ring);
-      if (onHit) path.addEventListener('click', () => onHit(num, segType));
+      if (onHit) path.addEventListener('click', () => onHit(num, segType, ring));
       svg.appendChild(path);
     }
     const label = document.createElementNS(NS, 'text');
