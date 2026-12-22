@@ -38,6 +38,7 @@ export default registerGame({
     if (total >= 100) {
       s.players[s.current].tonCount++;
       ctx.emit({ kind: 'announce', text: total === 180 ? '180!' : 'TON ' + total });
+      ctx.emit({ kind: 'animation', id: total === 180 ? 'celebrate' : 'cheer', playerId: s.players[s.current].id });
     }
   },
 

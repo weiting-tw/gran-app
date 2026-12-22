@@ -57,6 +57,7 @@ function pass(s, toId, ctx) {
   s.g.target = newTarget(s, s.g.passes, s.g.target);
   ctx.emit({ kind: 'announce', text: s.darts.length === 1 ? `秒傳！💣 → ${to.name}` : `💣 ${from.name} → ${to.name}` });
   ctx.emit({ kind: 'sound', id: 'turnEnd' });
+  ctx.emit({ kind: 'animation', id: 'fly', fromId: from.id, playerId: to.id, text: '💣' });
   ctx.endTurn();
 }
 
@@ -68,6 +69,7 @@ function explode(s, ctx) {
   ctx.eliminate(out.id);
   ctx.emit({ kind: 'announce', text: `💥 ${out.name} 出局` });
   ctx.emit({ kind: 'sound', id: 'bust' });
+  ctx.emit({ kind: 'animation', id: 'burst', playerId: out.id });
   const alive = activePlayers(s);
   if (alive.length <= 1) {
     ctx.finish(alive.map((p) => p.id), 'lastStanding');
@@ -143,6 +145,7 @@ export default registerGame({
       + (s.g.turnsLeft === 1 && s.phase !== 'gameEnd' ? ' · 💓 隨時會爆！' : ''),
     score: (p, s) => (p.eliminated ? '出局' : p.id === s.g.holder ? '💣' : '安全'),
     badge: (p, s) => (p.id === s.g.holder && !p.eliminated ? '💣' : ''),
+    mood: (p, s) => (p.id === s.g.holder && s.g.turnsLeft === 1 && s.phase !== 'gameEnd' ? 'danger' : ''),
     sub: (p, s, isCurrent) =>
       isCurrent && p.id === s.g.holder ? '打中指定區把炸彈丟出去！' : isCurrent ? '你不是持有者，這輪投好玩的' : '',
     hint: () => '持有者打中指定區就傳給下一位；Double / Triple 可指定傳給任何人；炸彈會在某一回合結束時爆炸，爆時拿著的人出局',

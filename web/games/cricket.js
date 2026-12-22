@@ -58,6 +58,7 @@ export default registerGame({
     for (const mate of side(s, me)) mate.marks[t] = me.marks[t];
     if (before < OPEN && me.marks[t] >= OPEN) {
       ctx.emit({ kind: 'announce', text: hits === 3 && before === 0 ? `一鏢開 ${t === 25 ? 'BULL' : t}！` : `開 ${t === 25 ? 'BULL' : t}` });
+      if (hits === 3 && before === 0) ctx.emit({ kind: 'animation', id: 'cheer', playerId: me.id });
       if (isClosed(s, t)) ctx.emit({ kind: 'announce', text: `封鎖 ${t === 25 ? 'BULL' : t}` });
     }
     if (extra > 0 && !isClosed(s, t)) {
@@ -69,6 +70,7 @@ export default registerGame({
     if (openCount(me) === CRICKET_TARGETS.length && s.players.every((p) => me.score >= p.score)) {
       ctx.finish(side(s, me).map((p) => p.id), 'allOpen');
       ctx.emit({ kind: 'announce', text: 'CRICKET!' });
+      ctx.emit({ kind: 'animation', id: 'celebrate', playerId: me.id });
     }
   },
 

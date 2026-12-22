@@ -142,13 +142,14 @@ export default registerGame({
   view: {
     title: () => 'Chaos',
     roundLabel: roundsLabel,
+    cardUp: (s) => s.g.revealedRound === s.round || s.phase === 'gameEnd',
     banner: (s) => {
       const c = card(s);
       if (s.g.revealedRound === s.round || s.phase === 'gameEnd') {
-        return `🃏 ${c.name}：${c.text}${c.id === 'lucky' ? `（幸運數字 ${s.g.lucky}）` : ''}`;
+        return `${c.name}：${c.text}${c.id === 'lucky' ? `（幸運數字 ${s.g.lucky}）` : ''}`;
       }
       const shown = hintsFor(c, s.g.lucky, s.g.dartsInRound);
-      return shown.length ? `🃏 規則：？ · 提示：${shown.join(' → ')}` : '🃏 本回合規則：？ 投一鏢就有提示';
+      return shown.length ? `規則：？ · 提示：${shown.join(' → ')}` : '本回合規則：？ 投一鏢就有提示';
     },
     score: (p, s) => (s.phase === 'gameEnd' ? p.score : s.g.shown[p.id] ?? 0),
     sub: () => '',

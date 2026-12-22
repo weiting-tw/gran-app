@@ -2,7 +2,7 @@
 import { registerGame } from '../engine/core.js';
 import { rng, randInt } from '../engine/random.js';
 import { multiplier, neighbours } from '../engine/segments.js';
-import { allThreeHit, finishTopScoreAfterLastRound, rankByScore, roundsLabel, targetsBanner } from './shared.js';
+import { allThreeHit, finishTopScoreAfterLastRound, rankByScore, roundsLabel, targetChips } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 
@@ -76,6 +76,7 @@ export default registerGame({
     if (all) {
       me.score += ALL_THREE;
       ctx.emit({ kind: 'announce', text: '三連星 +' + ALL_THREE });
+      ctx.emit({ kind: 'animation', id: 'cheer', playerId: me.id });
       if (me.lastAllThree) {
         me.score += TWO_IN_A_ROW;
         ctx.emit({ kind: 'announce', text: '連續全中 +' + TWO_IN_A_ROW });
@@ -98,7 +99,7 @@ export default registerGame({
   view: {
     title: () => 'Random 3',
     roundLabel: roundsLabel,
-    banner: (s) => targetsBanner(s, label),
+    targets: (s) => targetChips(s, label),
     score: (p) => p.score,
     sub: (p) => `命中率 ${p.dartsThrown ? Math.round((100 * p.targetHits) / p.dartsThrown) : 0}%`,
     hint: (s) => `依序打三個目標：命中 10/20/30，打到其他目標 5${s.config.options.lenient ? '，相鄰數字 3' : ''}，三個全中 +30`,

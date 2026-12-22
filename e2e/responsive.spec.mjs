@@ -132,7 +132,7 @@ for (const size of SIZES) {
       await expect(page.locator('#screen-result')).toHaveClass(/active/);
       expect(await sticksOut(page), 'result').toEqual([]);
       await expect(page.locator('#result-menu')).toBeInViewport();
-      await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-result.png` });
+      await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-result.png`, animations: 'disabled' });
     });
   });
 }

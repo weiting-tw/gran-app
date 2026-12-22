@@ -223,7 +223,11 @@
     <button id="game-quit" class="small-btn">結束</button>
   </div>
   <div id="queue-strip" hidden></div>
-  <div id="banner" hidden></div>
+  <div id="banner" hidden>
+    <span id="rule-card" aria-hidden="true" hidden><span class="faces"><span class="back"></span><span class="front"></span></span></span>
+    <span id="banner-text"></span>
+    <span id="banner-targets" hidden></span>
+  </div>
   <div id="players"></div>
   <table id="game-table" hidden></table>
   <div id="turn-bar">
@@ -247,8 +251,14 @@
 
 <!-- 結算 -->
 <section id="screen-result" class="screen">
-  <img class="trophy-art" src="assets/trophy-badge.png" alt="" width="160" height="160">
   <h1 id="result-title">結算</h1>
+  <div id="champion">
+    <img class="trophy-art" src="assets/trophy-badge.png" alt="" width="160" height="160">
+    <div id="champion-text" hidden>
+      <div id="champion-label"></div>
+      <div id="champion-name"></div>
+    </div>
+  </div>
   <p id="result-note" class="subtitle"></p>
   <div id="result-list"></div>
   <div id="queue-next" hidden>
@@ -308,6 +318,9 @@
     <button id="conn-close" class="small-btn conn-close">關閉</button>
   </div>
 </div>
+
+<!-- one-shot effects (web/ui/fx.js): never catches a tap -->
+<div id="fx" aria-hidden="true"></div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
 

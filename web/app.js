@@ -11,6 +11,7 @@ import { leaderboards } from './stats.js';
 import { createMatchLog } from './match-log.js';
 import { $, $$, escapeHtml } from './ui/dom.js';
 import { playSound, gameSound } from './ui/sound.js';
+import { clearFx, confetti, floatScore, playAnimations, pop, slideIn, stamp } from './ui/fx.js';
 import {
   createQueue, isQueue, recordResult, addContender, removeContender, stageNames, crowned, standings, contender,
   MIN_PLAYERS, REST_STREAK,
@@ -20,6 +21,8 @@ const store = window.localStorage;
 
 const screens = ['menu', 'setup', 'queue', 'game', 'result', 'board', 'boardtest'];
 function show(name) {
+  clearFx();
+  if (name !== 'game') stopAnnouncing();
   for (const s of screens) $('#screen-' + s).classList.toggle('active', s === name);
   if (name !== 'game') setMoreOpen(false);
   // the game screen has its own plain background (no dartboard art behind the on-screen board)
@@ -256,44 +259,102 @@ function dispatch(event) {
   }
   for (const fx of result.effects) {
     if (fx.kind === 'sound') playSound(fx.id, event.kind === 'hit' ? event.segment : null);
-    if (fx.kind === 'announce') announce(fx.text);
     if (fx.kind === 'voice') gameSound().say(fx.text);
   }
+  const calls = result.effects.flatMap((fx) => (fx.kind === 'announce' ? [fx.text] : []));
+  if (calls.length) announce(...calls);
   // a plain countdown second only changes the banner: skip rebuilding the
   // cards and tables (Pi 3B redraws once a second during Hot Potato)
-  const onlyClock = event.kind === 'tick' && !result.effects.some((fx) => fx.kind === 'announce')
+  const onlyClock = event.kind === 'tick' && !calls.length
     && prev.phase === state.phase && prev.current === state.current;
-  if (onlyClock) renderBanner();
-  else render();
+  if (onlyClock) renderBanner(false);
+  else render(event.kind === 'undo' ? 'still' : prev.phase === 'turnEnd' ? 'turn' : 'play');
+  playAnimations(result.effects.flatMap((fx) => (fx.kind === 'animation' ? [fx] : [])), {
+    card: (id) => /** @type {HTMLElement | null} */ ($('#players').children[state?.players.findIndex((p) => p.id === id) ?? -1] ?? null),
+    over: state.phase === 'gameEnd',
+  });
   clearTimeout(resultTimer);
   if (event.kind === 'changePlayer' && prev.phase === 'turnEnd' && state.phase === 'aiming') playSound('change');
-  if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900);
+  // let the last calls be read before the results come up
+  if (state.phase === 'gameEnd') resultTimer = setTimeout(renderResult, 900 + CALL_MS * Math.max(0, calls.length - 1));
 }
 
 /** @type {any} */
 let resultTimer = null;
 /** @type {any} */
 let announceTimer = null;
-function announce(text) {
+const CALL_MS = 700; // several calls from one dart: how long each shows before the next
+/** Big text over the scores; several texts take turns. A newer call replaces them. @param {...string} texts */
+function announce(...texts) {
   const el = $('#announce');
+  const [text, ...rest] = texts;
   el.textContent = text;
-  el.classList.remove('show');
-  void el.offsetWidth; // restart animation
   el.classList.add('show');
+  pop(el, 0.6);
   clearTimeout(announceTimer);
-  announceTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  announceTimer = setTimeout(() => (rest.length ? announce(...rest) : el.classList.remove('show')), rest.length ? CALL_MS : 2200);
+}
+function stopAnnouncing() {
+  clearTimeout(announceTimer);
+  $('#announce').classList.remove('show');
 }
 
 // ---------- rendering
-function renderBanner() {
-  if (!state) return;
-  const view = getGame(state.config.game).view;
-  const banner = view.banner ? view.banner(state) : '';
-  $('#banner').textContent = banner;
-  $('#banner').hidden = !banner;
+// Nothing is rebuilt when it can be updated: an element that stays lets its CSS transition
+// run, and only what really changed gets an effect.
+
+/**
+ * What led to this draw: 'play' a dart or a pick (changes get their effects), 'turn' the next
+ * player stepped up (new targets slide in, scores don't float), 'still' anything else
+ * (a new or resumed game, undo): just show it.
+ * @typedef {'play' | 'turn' | 'still'} Motion
+ */
+
+/** Change an element's text; true when it was different. @param {Element} el @param {string} text */
+function setText(el, text) {
+  if (el.textContent === text) return false;
+  el.textContent = text;
+  return true;
 }
 
-function render() {
+const TARGET_MARKS = { '': '', next: '▶', hit: '✓', miss: '✗' };
+
+/** This turn's targets as chips. @param {import('./engine/types.js').TargetChip[]} chips @param {boolean} moving */
+function renderTargets(chips, moving) {
+  const box = $('#banner-targets');
+  const key = `${state?.round}:${state?.current}:${chips.map((c) => c.label).join()}`;
+  const fresh = box.dataset.key !== key;
+  if (fresh) {
+    box.dataset.key = key;
+    box.innerHTML = '<span class="tlabel">目標：</span>' + chips.map(() => '<span class="target"><span class="tmark"></span><span class="tname"></span></span>').join('');
+  }
+  chips.forEach((c, i) => {
+    const el = box.children[i + 1];
+    const changed = setText(el.children[0], TARGET_MARKS[c.mark]);
+    setText(el.children[1], c.label);
+    el.className = `target ${c.mark}`;
+    if (!moving) return;
+    if (fresh) slideIn(el, { delay: i * 80, x: 24, y: 0 });
+    else if (changed && c.mark !== 'next') pop(el.children[0], 0.3);
+  });
+}
+
+/** @param {boolean} moving whether a change slides in */
+function renderBanner(moving) {
+  if (!state) return;
+  const view = getGame(state.config.game).view;
+  const chips = view.targets?.(state);
+  const text = chips ? '' : view.banner?.(state) ?? '';
+  $('#banner').hidden = !chips && !text;
+  $('#banner-targets').hidden = !chips;
+  if (chips) renderTargets(chips, moving);
+  if (setText($('#banner-text'), text) && text && moving) slideIn($('#banner-text'));
+  $('#rule-card').hidden = !view.cardUp;
+  $('#rule-card').classList.toggle('up', !!view.cardUp?.(state)); // turning over is a CSS transition
+}
+
+/** @param {Motion} [motion] */
+function render(motion = 'still') {
   if (!state) return;
   const view = getGame(state.config.game).view;
   $('#screen-game').dataset.category = isQueueMatch(state) ? 'party' : getGame(state.config.game).category;
@@ -302,18 +363,16 @@ function render() {
   $('#btn-pause').textContent = paused ? '▶ 繼續' : '⏸ 暫停';
   $('#round-label').textContent = view.roundLabel(state) + (timed && paused ? '（暫停中）' : '');
   renderQueueStrip();
-  renderBanner();
+  renderBanner(motion !== 'still');
 
-  renderPlayers(view);
+  renderPlayers(view, motion);
 
   const darts = $('#darts');
-  darts.innerHTML = '';
+  while (darts.children.length < 3) darts.appendChild(document.createElement('div'));
   for (let i = 0; i < 3; i++) {
     const d = state.darts[i];
-    const div = document.createElement('div');
-    div.className = 'dart' + (d ? ' filled' + (d.value === 0 ? ' miss' : '') : '');
-    div.textContent = d ? d.shortName : '·';
-    darts.appendChild(div);
+    darts.children[i].className = 'dart' + (d ? ' filled' + (d.value === 0 ? ' miss' : '') : '');
+    setText(darts.children[i], d ? d.shortName : '·');
   }
 
   const hint = $('#hint');
@@ -331,7 +390,7 @@ function render() {
   } else {
     hint.textContent = '';
   }
-  renderTable(view);
+  renderTable(view, motion);
   renderPicker(view);
   updateFreeze();
   $('#btn-change').textContent = state.phase === 'turnEnd' ? '下一位 ▶' : pendingChange ? '確認換人 ▶' : '換人 ▶';
@@ -339,7 +398,8 @@ function render() {
 
 // Player cards are built once per game and then only updated, so their CSS
 // transitions (current-player zoom, balloon meter) actually animate.
-function renderPlayers(view) {
+/** @param {any} view @param {Motion} motion */
+function renderPlayers(view, motion) {
   if (!state) return;
   const game = state;
   const box = $('#players');
@@ -356,35 +416,55 @@ function renderPlayers(view) {
         + '<div class="pscore"></div><div class="psub"></div>';
       box.appendChild(div);
     }
+    motion = 'still'; // new cards: there is nothing to have changed from
   }
   game.players.forEach((p, i) => {
     const div = /** @type {HTMLElement} */ (box.children[i]);
     /** @param {string} sel @returns {HTMLElement} */
     const part = (sel) => /** @type {HTMLElement} */ (div.querySelector(sel));
     const isCurrent = i === game.current && game.phase !== 'gameEnd';
-    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '');
+    const mood = view.mood && !p.benched ? view.mood(p, state) : '';
+    div.className = 'player' + (isCurrent ? ' current' : '') + (p.eliminated || p.benched ? ' out' : '') + (mood ? ' ' + mood : '');
     part('.pn').textContent = p.name;
     const badge = view.badge ? view.badge(p, state) : '';
-    part('.badge').textContent = badge ? ' ' + badge : '';
+    if (setText(part('.badge'), badge) && badge && motion !== 'still') pop(part('.badge'), 0.2);
     const fill = div.querySelector('.meter-fill');
     if (fill instanceof HTMLElement) fill.style.transform = `scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})`;
-    part('.pscore').textContent = String(view.score(p, state));
+    const score = String(view.score(p, state));
+    const before = part('.pscore').textContent;
+    if (setText(part('.pscore'), score) && motion === 'play' && !game.bust) floatScore(div, Number(score) - Number(before) || 0, !!view.countsDown);
     part('.psub').textContent = p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent);
   });
 }
 
-function renderTable(view) {
+/** @param {any} view @param {Motion} motion */
+function renderTable(view, motion) {
   const table = $('#game-table');
   if (!state) return;
   const data = view.table ? view.table(state) : null;
   table.hidden = !data;
   if (!data) return;
   const cur = data.current ?? state.current;
-  const head = '<tr>' + data.columns.map((c, i) =>
-    `<th${i > 0 && i - 1 === cur ? ' class="cur"' : ''}>${escapeHtml(c)}</th>`).join('') + '</tr>';
-  const body = data.rows.map((r) => `<tr${r.closed ? ' class="closed"' : ''}><th>${escapeHtml(r.label)}</th>`
-    + r.cells.map((c, i) => `<td${i === cur ? ' class="cur"' : ''}>${escapeHtml(c)}</td>`).join('') + '</tr>').join('');
-  table.innerHTML = head + body;
+  // built once per game; after that only the cells that changed are touched
+  const key = JSON.stringify([state.config.options.seed, data.columns, data.rows.map((r) => r.label)]);
+  if (table.dataset.key !== key) {
+    table.dataset.key = key;
+    table.innerHTML = '<tr>' + data.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('') + '</tr>'
+      + data.rows.map((r) => `<tr><th>${escapeHtml(r.label)}</th>${r.cells.map(() => '<td><span class="mark"></span></td>').join('')}</tr>`).join('');
+    motion = 'still';
+  }
+  /** @param {HTMLTableRowElement} tr */
+  const markCurrent = (tr) => [...tr.cells].forEach((cell, i) => cell.classList.toggle('cur', i > 0 && i - 1 === cur));
+  markCurrent(table.rows[0]);
+  data.rows.forEach((r, y) => {
+    const tr = table.rows[y + 1];
+    markCurrent(tr);
+    tr.classList.toggle('closed', !!r.closed);
+    r.cells.forEach((c, x) => {
+      const mark = tr.cells[x + 1].firstElementChild;
+      if (setText(mark, c) && c && motion === 'play') stamp(mark, c === 'Ⓧ');
+    });
+  });
 }
 
 // ---------- countdown games: one tick per second while playing
@@ -444,6 +524,9 @@ function renderResult() {
   const list = $('#result-list');
   list.innerHTML = '';
   const game = state;
+  const winners = ranking(game).filter((p) => game.winnerIds.includes(p.id));
+  const team = game.config.options.teams === true && winners.length === 2;
+  setChampion(game.players.length === 1 ? '本局完成' : team ? '冠軍隊伍' : winners.length > 1 ? '並列冠軍' : '冠軍', winners);
   ranking(game).forEach((p, i) => {
     const won = game.winnerIds.includes(p.id);
     const row = document.createElement('div');
@@ -455,6 +538,25 @@ function renderResult() {
   });
   renderQueueNext(queueResult);
   show('result');
+  playResult(game.players.length > 1);
+}
+
+/** Who won, big, beside the trophy. @param {string} label @param {{ name: string, color?: string }[]} winners */
+function setChampion(label, winners) {
+  $('#champion-text').hidden = winners.length === 0;
+  $('#champion-label').textContent = label;
+  $('#champion-name').textContent = winners.map((w) => w.name).join('＋');
+  $('#champion-name').style.color = winners.length === 1 && winners[0].color ? winners[0].color : '';
+}
+
+/** The results come in from last place up, then the champion. The buttons work all along. @param {boolean} party */
+function playResult(party) {
+  const rows = [...$('#result-list').children];
+  const step = Math.min(130, 700 / Math.max(1, rows.length));
+  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, y: 28, duration: 320 }));
+  const after = rows.length * step;
+  slideIn($('#champion'), { delay: after, y: 40, duration: 420 });
+  if (party) confetti(after);
 }
 
 // ---------- match history & leaderboards (local + SQLite on the bridge)
@@ -581,9 +683,10 @@ function renderQueueStrip() {
   if (!isQueueMatch(state)) { strip.hidden = true; return; }
   const holder = contender(Q(), Q().stage[0]);
   const line = Q().queue.map((id) => contender(Q(), id).name).join(' → ') || '（沒人排隊）';
-  strip.textContent = `擂台第 ${Q().matchNo} 場 · ${crowned(Q()) ? '👑 ' : ''}${holder.name}`
+  const text = `擂台第 ${Q().matchNo} 場 · ${crowned(Q()) ? '👑 ' : ''}${holder.name}`
     + `${holder.streak ? `（連勝 ${holder.streak}）` : ''} · 排隊：${line}`;
   strip.hidden = false;
+  if (setText(strip, text)) slideIn(strip, { x: 40, y: 0 });
 }
 
 function openQueueScreen() {
@@ -679,7 +782,9 @@ $('#queue-end').addEventListener('click', () => {
   });
   renderQueueNext(null);
   $('#result-again').hidden = true;
+  setChampion('擂台王', final.slice(0, 1));
   show('result');
+  playResult(true);
 });
 
 $('#btn-more').addEventListener('click', () => setMoreOpen($('#more-actions').hidden));

@@ -174,7 +174,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 #round-label { font-size: 30px; font-weight: 700; color: var(--accent-gold); }
 #announce { flex: 1; text-align: center; font-size: 44px; font-weight: 700; color: var(--accent-primary);
   opacity: 0; transition: opacity .2s; }
-#announce.show { opacity: 1; animation: pop .35s ease-out; }
+#announce.show { opacity: 1; }
 @keyframes pop { from { transform: scale(.6); } to { transform: scale(1); } }
 
 #players { display: flex; gap: 20px; width: 100%; margin: 18px 0; }
@@ -187,6 +187,27 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
   opacity: 1; transform: scale(1.04); border-color: var(--pc); background: rgba(255,255,255,.12);
   box-shadow: 0 0 22px rgba(255, 82, 82, .35);
 }
+/* lasting looks: a ring that breathes (opacity only), over the card */
+.player { position: relative; }
+.player::after {
+  content: ""; position: absolute; inset: -4px; border-radius: inherit; pointer-events: none; opacity: 0;
+  border: 4px solid var(--ring, transparent); box-shadow: 0 0 24px 2px var(--ring, transparent);
+}
+.player.glow { --ring: var(--accent-gold); }
+.player.danger, .player.tense { --ring: #ff1744; }
+.player.glow::after { animation: breathe 1.8s ease-in-out infinite; }
+.player.tense::after { animation: breathe 1.1s ease-in-out infinite; }
+.player.danger::after { animation: breathe .8s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+.player.glow .pscore { color: var(--accent-gold); }
+.player.tense .meter { animation: tremble .28s linear infinite; }
+.player.tense .meter-fill { background: #ff1744; }
+@keyframes tremble {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-2px, 1px) rotate(-1.2deg); }
+  75% { transform: translate(2px, -1px) rotate(1.2deg); }
+}
+.player.down .pname, .player.down .pscore { color: #9aa0b5; }
 .player .pname { font-size: 30px; font-weight: 700; color: var(--pc); }
 .player .pscore { font-size: clamp(44px, 9vh, 92px); font-weight: 700; line-height: 1.1; }
 .player .psub { font-size: 20px; color: var(--text-muted); min-height: 26px; }
@@ -210,7 +231,13 @@ body.sim-off #sim-panel { display: none; }
 #sim-board path, #sim-board circle { cursor: pointer; stroke: #222; stroke-width: .6; }
 #sim-board text { font-size: 11px; fill: #fff; pointer-events: none; font-weight: 700; }
 
-#screen-result h1 { font-size: 64px; margin: 12px 0 24px; }
+#screen-result h1 { font-size: 44px; margin: 4px 0 8px; }
+/* the winner, big, beside the trophy */
+#champion { display: flex; align-items: center; justify-content: center; gap: 28px; margin-bottom: 16px; max-width: 100%; }
+#champion-text { min-width: 0; }
+#champion-text[hidden] { display: none; }
+#champion-label { font-size: 26px; font-weight: 700; color: var(--accent-gold); letter-spacing: 4px; }
+#champion-name { font-size: clamp(48px, 10vh, 84px); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .trophy-art {
   width: clamp(88px, 18vh, 160px); height: clamp(88px, 18vh, 160px); flex: none;
   object-fit: contain; filter: drop-shadow(0 0 18px rgba(255, 215, 64, .25));
@@ -250,14 +277,43 @@ body.sim-off #sim-panel { display: none; }
   font-size: 40px; font-weight: 700; color: var(--accent-gold); letter-spacing: 1px;
   padding: 6px 24px; border-radius: 16px; background: rgba(255, 215, 64, .1);
 }
-#banner[hidden], #picker[hidden] { display: none; }
+#banner { display: flex; align-items: center; justify-content: center; gap: 16px; max-width: 100%; }
+#banner[hidden], #picker[hidden], #banner-targets[hidden], #rule-card[hidden] { display: none; }
+#banner-text { min-width: 0; }
+#banner-text:empty { display: none; }
+/* one chip per target: the one to throw at now stands out */
+#banner-targets { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 16px; }
+.target {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 16px; border-radius: 12px; white-space: nowrap;
+  border: 2px solid transparent; opacity: .6; transition: transform .25s ease-out, opacity .25s;
+}
+.target.next { opacity: 1; transform: scale(1.12); border-color: var(--accent-gold); }
+.target.hit { opacity: 1; color: #69f0ae; }
+.target.miss { opacity: .4; }
+.tmark { display: inline-block; font-size: .8em; }
+/* Chaos: the round's rule card, face down until everyone has thrown */
+#rule-card { flex: none; width: 48px; height: 66px; perspective: 400px; }
+#rule-card .faces {
+  display: block; position: relative; width: 100%; height: 100%;
+  transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3, .1, .3, 1);
+}
+#rule-card.up .faces { transform: rotateY(180deg); }
+#rule-card .back, #rule-card .front {
+  position: absolute; inset: 0; border-radius: 8px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700;
+}
+#rule-card .back { background: #232c5c; border: 3px solid var(--border-accent); color: var(--text-soft); }
+#rule-card .back::before { content: "?"; }
+#rule-card .front { background: var(--accent-gold); border: 3px solid #fff3c4; color: #0B1026; transform: rotateY(180deg); }
+#rule-card .front::before { content: "★"; }
 .meter { width: 120px; height: 120px; margin: 6px auto; display: flex; align-items: center; justify-content: center; }
 .meter-fill {
   width: 120px; height: 120px; border-radius: 50%; background: var(--pc);
   transform-origin: 50% 100%; transition: transform .35s ease-out;
 }
 .player.out .meter-fill { background: #555; }
-.badge { font-size: 26px; }
+.badge { display: inline-block; font-size: 26px; }
+.badge:not(:empty) { margin-left: 8px; }
 #picker {
   position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
   background: rgba(5, 8, 25, .7);
@@ -293,7 +349,22 @@ body.sim-off #sim-panel { display: none; }
 #game-table tr > th:first-child { color: var(--accent-gold); font-weight: 700; text-align: right; }
 #game-table td { font-weight: 700; font-size: 30px; }
 #game-table .cur { background: rgba(255,255,255,.1); }
+#game-table tr { transition: opacity .5s; }
 #game-table tr.closed { opacity: .35; }
+.mark { display: inline-block; }
+
+/* ---------- one-shot effects (web/ui/fx.js moves these with transform / opacity) */
+#fx { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; contain: strict; }
+#fx > * { position: absolute; pointer-events: none; }
+.fx-float { font-size: clamp(26px, 5vh, 44px); font-weight: 700; color: #69f0ae; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); white-space: nowrap; }
+.fx-float.minus { color: #ff8a80; }
+.fx-fly { font-size: clamp(34px, 7vh, 60px); font-weight: 700; color: var(--accent-gold); text-shadow: 0 2px 8px rgba(0, 0, 0, .7); white-space: nowrap; }
+.fx-shard { width: 22px; height: 26px; background: var(--fxc); clip-path: polygon(50% 0, 100% 80%, 15% 100%); }
+.fx-ring { width: 130px; height: 130px; border-radius: 50%; border: 8px solid var(--fxc); }
+.fx-flash { width: 100%; height: 100%; }
+.fx-flash.gold { background: radial-gradient(ellipse at center, rgba(255, 215, 64, .38), rgba(255, 215, 64, 0) 70%); }
+.fx-flash.red { background: radial-gradient(ellipse at center, rgba(255, 23, 68, 0) 35%, rgba(255, 23, 68, .45)); }
+.fx-confetti { width: 12px; height: 20px; border-radius: 3px; background: var(--fxc); }
 
 #open-board { margin: -24px 0 24px; }
 #board-content { width: 100%; max-width: 900px; }
@@ -396,6 +467,9 @@ body.sim-off #sim-panel { display: none; }
 
 /* Pi kiosk 720p and other short screens: tighten the score area so Cricket's table fits too */
 @media (max-height: 820px) {
+  .segmented button { height: 60px; font-size: 30px; }
+  .segmented { margin-bottom: 16px; }
+  .segmented.wide button { font-size: 26px; }
   #players { margin: 10px 0; }
   .player { padding: 10px 14px; }
   #game-table { font-size: 20px; margin: 0 0 4px; }
@@ -403,7 +477,8 @@ body.sim-off #sim-panel { display: none; }
   #game-table th, #game-table td { padding: 0 18px; line-height: 1.15; }
   #turn-bar { min-height: 60px; }
   .dart { height: 56px; }
-  #screen-result h1 { font-size: 44px; margin: 8px 0 12px; }
+  #screen-result h1 { font-size: 36px; margin: 0 0 4px; }
+  #champion { margin-bottom: 8px; }
   .result-row { padding: 10px 22px; font-size: 26px; }
   .result-row .rscore { font-size: 30px; }
   #result-list { gap: 8px; }
@@ -470,7 +545,14 @@ body.sim-off #sim-panel { display: none; }
   #game-table td { font-size: 18px; }
   #screen-game #sim-board svg { width: min(340px, 92vw); height: min(340px, 92vw); }
 
-  #screen-result h1 { font-size: 32px; margin: 8px 0 10px; text-align: center; }
+  #screen-result h1 { font-size: 26px; margin: 4px 0; text-align: center; }
+  #champion { gap: 16px; margin-bottom: 12px; }
+  #champion-label { font-size: 17px; letter-spacing: 2px; }
+  #champion-name { font-size: clamp(30px, 9vw, 56px); }
+  .target { padding: 0 10px; }
+  #banner-targets { gap: 4px 8px; }
+  #rule-card { width: 34px; height: 46px; }
+  #rule-card .back, #rule-card .front { font-size: 22px; border-width: 2px; }
   .trophy-art { width: 96px; height: 96px; }
   #result-list { width: 100%; gap: 8px; }
   .result-row { font-size: 18px; padding: 10px 12px; gap: 10px; }
@@ -542,4 +624,10 @@ body.sim-off #sim-panel { display: none; }
   .meter, .meter-fill { width: 44px; height: 44px; }
   #screen-game .big-btn { height: 48px; font-size: 18px; }
   .attract { font-size: 36px; margin-top: 0; }
+}
+
+/* fewer moving things for whoever asked their system for that (fx.js checks it too) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .player.glow::after, .player.tense::after, .player.danger::after { opacity: .7; }
 }
