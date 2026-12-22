@@ -10,6 +10,7 @@
   --surface-raised: #2a3577;   /* big buttons, darts thrown */
   --surface-button: #232c5c;   /* small buttons */
   --surface-field: #11173a;    /* inputs, empty dart slots */
+  --surface-selected: #5B6ABF; /* the chosen option */
   --border-accent: #5B6ABF;    /* card borders, secondary buttons, grid lines */
   --accent-primary: #FF5252;   /* whose turn it is, hits */
   --accent-gold: #FFD740;      /* round label, combos, trophies, emphasis */
@@ -44,6 +45,90 @@
   --art-tall: url("assets/hero-mobile.jpg");
   --art-game: url("assets/bg-ingame.jpg");
 }
+/* ---------- the other themes */
+[data-theme="neon"] {
+  --bg-base: #0A0314;
+  --bg-glow: #3A0B5E;
+  --surface-card: linear-gradient(160deg, #35105c, #12062a);
+  --surface-solid: #16082e;
+  --surface-raised: #3a1168;
+  --surface-button: #26104a;
+  --surface-field: #12062a;
+  --surface-selected: #7a2be0;
+  --border-accent: #9D4DFF;
+  --accent-primary: #FF2BD6;
+  --accent-gold: #F6FF00;
+  --gold-edge: #fdffb0;
+  --action: #c4109f;
+  --action-edge: #ff8cec;
+  --text-soft: #E3CCFF;
+  --text-muted: #C49BFF;
+  --good: #2BFF9E;
+  --ink: 10 3 20; --shade: 6 1 14; --gold: 246 255 0; --line: 157 77 255; --alarm: 255 20 80;
+  --hit-double: #00F0FF; --hit-triple: #F6FF00; --hit-bull: #FF2BD6; --hit-dbull: #FF2BD6; --hit-miss: #a58bd0;
+}
+[data-theme="pixel"] {
+  --bg-base: #101820;
+  --bg-glow: #203448;
+  --surface-card: linear-gradient(#2c4a68, #2c4a68);
+  --surface-solid: #1a2836;
+  --surface-raised: #2c4a68;
+  --surface-button: #223a52;
+  --surface-field: #0c1218;
+  --surface-selected: #3c6488;
+  --border-accent: #7C9CB8;
+  --accent-primary: #E84030;
+  --accent-gold: #F8D800;
+  --gold-edge: #fff6a8;
+  --action: #c02818;
+  --action-edge: #f8a090;
+  --text-soft: #D4E4F0;
+  --text-muted: #A8C0D4;
+  --good: #58D854;
+  --ink: 16 24 32; --shade: 6 10 14; --gold: 248 216 0; --line: 124 156 184; --alarm: 232 40 32;
+  --hit-double: #38B8F8; --hit-triple: #F8D800; --hit-bull: #E84030; --hit-dbull: #F878F8; --hit-miss: #8aa0b4;
+  --art-wide: repeating-linear-gradient(0deg, rgb(var(--line) / .12) 0 4px, transparent 4px 48px), repeating-linear-gradient(90deg, rgb(var(--line) / .12) 0 4px, transparent 4px 48px);
+  --art-tall: var(--art-wide);
+  --art-game: var(--art-wide);
+}
+[data-theme="pub"] {
+  --bg-base: #0E1F17;
+  --bg-glow: #24523C;
+  --surface-card: linear-gradient(160deg, #6b4526, #3c2413);
+  --surface-solid: #2e1c10;
+  --surface-raised: #5a3a20;
+  --surface-button: #46301c;
+  --surface-field: #1d130b;
+  --surface-selected: #7a5630;
+  --border-accent: #A67C48;
+  --accent-primary: #D2564B;
+  --accent-gold: #E3BE6A;
+  --gold-edge: #f8e8c0;
+  --action: #8C2F2B;
+  --action-edge: #d98a7c;
+  --text-primary: #FFF9EC;
+  --text-soft: #EDE3CB;
+  --text-muted: #D6C6A2;
+  --good: #8FD6A4;
+  --ink: 14 31 23; --shade: 8 14 10; --lift: 255 244 220; --gold: 227 190 106; --line: 166 124 72; --alarm: 200 44 40;
+  --hit-single: #FFF9EC; --hit-double: #8FD6A4; --hit-triple: #E3BE6A; --hit-bull: #E0685C; --hit-dbull: #E0685C; --hit-miss: #a89a80;
+  --mode-battle: #E09A6A; --glow-battle: rgba(224, 154, 106, .45);
+  --mode-arcade: #8FD6A4; --glow-arcade: rgba(143, 214, 164, .4);
+  --mode-party: #E3BE6A; --glow-party: rgba(227, 190, 106, .45);
+  --mode-skill: #A8C8A0; --glow-skill: rgba(168, 200, 160, .4);
+  --art-wide: repeating-linear-gradient(90deg, rgba(0, 0, 0, .22) 0 3px, transparent 3px 120px), radial-gradient(ellipse at 75% 40%, #2f6a4d, #0E1F17 75%);
+  --art-tall: var(--art-wide);
+  --art-game: var(--art-wide);
+}
+/* neon: a still glow on the edges (drawn once, never animated) */
+:root[data-theme="neon"] :is(.game-card:not(.soon), .conn-box, .fx-total, #announce) { box-shadow: 0 0 16px rgb(var(--line) / .55), inset 0 0 14px rgb(var(--line) / .22); }
+:root[data-theme="neon"] :is(.attract, .category-title, #champion-label, #champion-name, .fx-band) { text-shadow: 0 0 14px currentColor; }
+/* pixel: square corners and hard shadows, blocks instead of paper */
+:root[data-theme="pixel"] :is(button, input, .player, .player::after, .dart, .result-row, .conn-box, .picker-box, .freeze-box, .target, .queue-row, .status, .fx-total, #announce, #banner, #toast, #resume-bar, #rule-card span) { border-radius: 0; }
+:root[data-theme="pixel"] :is(.game-card, .big-btn, .fx-total, .result-row) { box-shadow: 6px 6px 0 rgba(0, 0, 0, .45); }
+:root[data-theme="pixel"] :is(#logo, .attract, .game-en, .pscore, #round-label, .dart, .rscore, #champion-name, .fx-call, .fx-total, .fx-band, .fx-float) { font-family: "Courier New", ui-monospace, Menlo, Consolas, "Noto Sans TC", monospace; }
+:root[data-theme="pixel"] :is(.fx-confetti, .fx-shard) { width: 14px; height: 14px; border-radius: 0; clip-path: none; }
+:root[data-theme="pixel"] .fx-ring { border-radius: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; }
 body {
@@ -97,7 +182,7 @@ header {
   font-size: 18px; padding: 10px 18px; border-radius: 12px; border: 2px solid var(--border-accent);
   background: var(--surface-button); color: var(--text-primary); cursor: pointer; min-height: 48px;
 }
-.small-btn.primary { background: var(--border-accent); border-color: var(--accent-gold); font-weight: 700; }
+.small-btn.primary { background: var(--surface-selected); border-color: var(--accent-gold); font-weight: 700; }
 .conn-close { align-self: center; min-width: 160px; }
 .icon-btn {
   min-width: 44px; min-height: 44px; border-radius: 999px; border: 2px solid var(--border-accent);
@@ -173,7 +258,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
   width: 96px; height: 80px; font-size: 36px; font-weight: 700; border-radius: 16px;
   border: 3px solid var(--border-accent); background: var(--surface-button); color: var(--text-primary); cursor: pointer;
 }
-.segmented button.sel { background: var(--border-accent); border-color: var(--accent-gold); box-shadow: 0 0 0 2px rgb(var(--gold) / .35); }
+.segmented button.sel { background: var(--surface-selected); border-color: var(--accent-gold); box-shadow: 0 0 0 2px rgb(var(--gold) / .35); }
 .segmented.wide button { width: 260px; font-size: 30px; }
 .opt-row { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
 .opt-row[hidden] { display: none; }
@@ -197,7 +282,7 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 .big-btn:active { transform: scale(.95); }
 .big-btn.primary { background: var(--action); border-color: var(--action-edge); }
 /* a main action that is not starting a game: accent blue with a gold edge, so red stays for "開始" */
-.big-btn.accent { background: var(--border-accent); border-color: var(--accent-gold); }
+.big-btn.accent { background: var(--surface-selected); border-color: var(--accent-gold); }
 .big-btn.ghost { background: transparent; }
 /* in the sticky bottom bar a see-through button would show whatever scrolls under it */
 .screen .actions .big-btn.ghost { background: rgb(var(--ink) / .92); }
@@ -482,7 +567,7 @@ body.sim-off #sim-panel { display: none; }
 }
 .conn-title { font-size: 36px; font-weight: 700; color: var(--accent-gold); }
 #conn-modes { display: flex; gap: 12px; flex-wrap: wrap; }
-#conn-modes .small-btn.selected { background: var(--border-accent); border-color: var(--accent-gold); }
+#conn-modes .small-btn.selected { background: var(--surface-selected); border-color: var(--accent-gold); }
 #conn-bt, #conn-bridge { display: flex; flex-direction: column; gap: 12px; }
 .conn-row { display: flex; gap: 12px; }
 #conn-url {

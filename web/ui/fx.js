@@ -48,7 +48,11 @@ function spawn(cls, text, at, frames, timing, color) {
 
 /** Animate a piece on the effect layer at the theme's pace, then take it away. @param {Element} el @param {Keyframe[]} frames @param {KeyframeAnimationOptions} timing */
 function run(el, frames, timing) {
-  const anim = el.animate(frames, { fill: 'both', ...timing, duration: Number(timing.duration) * motion.pace });
+  const o = { fill: /** @type {const} */ ('both'), ...timing, duration: Number(timing.duration) * motion.pace };
+  // jumps count over the whole effect, so the frames' own easing has to go
+  const anim = motion.steps
+    ? el.animate(frames.map((f) => ({ ...f, easing: 'linear' })), { ...o, easing: `steps(${motion.steps})` })
+    : el.animate(frames, o);
   anim.onfinish = () => el.remove();
   anim.oncancel = () => el.remove();
 }
@@ -135,6 +139,7 @@ export function burst(el, color, delay = 0) {
 
 /** @param {{ x: number, y: number }} at @param {string} color @param {number} n @param {number} reach px @param {number} [delay] */
 function shards(at, color, n, reach, delay = 0) {
+  n = Math.round(n * (motion.bits ?? 1));
   for (let i = 0; i < n; i++) {
     if (layer().childElementCount >= MAX_PIECES - KEEP_FREE) return;
     const a = (i / n) * Math.PI * 2 + 0.3;
@@ -158,7 +163,7 @@ export function confetti(delay = 0) {
   if (calm()) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const n = 18;
+  const n = Math.round(18 * (motion.bits ?? 1));
   for (let i = 0; i < n; i++) {
     const x = (w * (i + 0.5)) / n;
     const sway = (i % 2 ? 1 : -1) * (30 + (i % 5) * 14);
@@ -180,7 +185,7 @@ function paper(i, at, frames, timing) {
 function cannons(delay = 0) {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 16 * (motion.bits ?? 1); i++) {
     const side = i % 2 ? -1 : 1;
     const far = side * w * (0.1 + (i >> 1) * 0.045);
     const up = -h * (0.5 + ((i * 5) % 8) * 0.05);

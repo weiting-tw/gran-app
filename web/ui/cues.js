@@ -22,6 +22,7 @@
  * @property {number} key                  semitones up or down
  * @property {number} ring                 how long notes ring (1 = as written)
  * @property {number} noise                how loud the noise parts are (1 = as written)
+ * @property {number} [level]              how loud the melody waves are: square and sawtooth carry further than triangle (default 1)
  *
  * @typedef {{ tier?: import('./moments.js').DartTier, nth?: number, turn?: number, seat?: number,
  *   round?: '' | 'new' | 'last', rows?: number, step?: number, dur?: number, party?: boolean }} CueInfo
@@ -34,9 +35,9 @@ export const ARCADE_KIT = { lead: 'triangle', spark: 'square', low: 'triangle', 
 const hz = (k, midi) => 440 * 2 ** ((midi + k.key - 69) / 12);
 
 /** @param {Kit} k @param {number} midi @param {number} delay @param {number} dur @param {number} gain @returns {Note} */
-const lead = (k, midi, delay, dur, gain) => ({ freq: hz(k, midi), delay, dur: dur * k.ring, gain, type: k.lead });
+const lead = (k, midi, delay, dur, gain) => ({ freq: hz(k, midi), delay, dur: dur * k.ring, gain: gain * (k.level ?? 1), type: k.lead });
 /** @param {Kit} k @param {number} midi @param {number} delay @param {number} dur @param {number} gain @returns {Note} */
-const spark = (k, midi, delay, dur, gain) => ({ freq: hz(k, midi), delay, dur: dur * k.ring, gain, type: k.spark });
+const spark = (k, midi, delay, dur, gain) => ({ freq: hz(k, midi), delay, dur: dur * k.ring, gain: gain * (k.level ?? 1), type: k.spark });
 /** @param {Kit} k @param {number} freq @param {number} to @param {number} delay @param {number} dur @param {number} gain @returns {Note} */
 const thump = (k, freq, to, delay, dur, gain) => ({ freq, to, delay, dur, gain, type: k.low });
 /** @param {Kit} k @param {Omit<Note, 'kind'>} o @returns {Note} */
