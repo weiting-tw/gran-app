@@ -23,16 +23,21 @@ function whiteNoise(ctx) {
   return buffer;
 }
 
-/** Where every note goes: a limiter, so a triple, a call and a fanfare on top of each other never crackle. @param {BaseAudioContext} ctx */
-export function createBus(ctx) {
-  const input = ctx.createGain();
+/** The limiter opens up from silence in this time; a sound right at its start would come out faint. */
+export const WARM_UP = 0.25;
+
+/**
+ * Where every note ends up: a limiter, so a triple, a call and a fanfare on top of each other
+ * never crackle. One per page. @param {BaseAudioContext} ctx
+ */
+export function createLimiter(ctx) {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -12;
   limiter.ratio.value = 12;
   limiter.attack.value = 0.002;
   limiter.release.value = 0.12;
-  input.connect(limiter).connect(ctx.destination);
-  return input;
+  limiter.connect(ctx.destination);
+  return limiter;
 }
 
 /** Put a cue's notes on the clock. @param {BaseAudioContext} ctx @param {AudioNode} out @param {Note[]} notes @param {number} at */
@@ -77,7 +82,9 @@ export function schedule(ctx, out, notes, at) {
 export function createSound(store) {
   /** @type {AudioContext | null} */
   let ctx = null;
-  /** @type {GainNode | null} */
+  /** @type {AudioNode | null} */
+  let limiter = null;
+  /** what is playing now goes through here, so stop() can cut it @type {GainNode | null} */
   let bus = null;
   let kit = ARCADE_KIT;
   let muted = false;
@@ -116,8 +123,12 @@ export function createSound(store) {
       const a = notes.length ? audio() : null;
       if (!a) return;
       try {
-        bus = bus || createBus(a);
-        schedule(a, bus, notes, a.currentTime + delay);
+        if (!limiter) limiter = createLimiter(a);
+        if (!bus) {
+          bus = a.createGain();
+          bus.connect(limiter);
+        }
+        schedule(a, bus, notes, Math.max(a.currentTime, WARM_UP) + delay);
       } catch { /* audio unavailable */ }
     },
     stop,

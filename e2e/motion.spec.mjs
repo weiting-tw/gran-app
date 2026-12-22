@@ -42,8 +42,8 @@ const SCENES = {
     await change(page); await look(page, 700);
     for (let i = 0; i < 3; i++) { await throwAt(page, 20, 2); await look(page, 700); }
     await look(page, 1600);
-    for (let i = 0; i < 3; i++) { await page.click('#btn-change'); await missTurn(page); }
-    await missTurn(page); await missTurn(page); // into the last round
+    await change(page);
+    for (let i = 0; i < 6; i++) await missTurn(page); // into the last round
     await look(page, 900);
     await missTurn(page); await missTurn(page); await missTurn(page);
     await expect(page.locator('#screen-result')).toHaveClass(/active/);
@@ -191,8 +191,7 @@ test('each dart lights its own area and calls its name; the turn ends with its t
   await expect(page.locator('.fx-band')).toContainText('P1 上場');
   await throwAt(page, 20, 2);
   await expect(page.locator('.fx-call.triple')).toHaveText(/TRIPLE\s*T20/);
-  const lit = await page.locator('.fx-lit .seg').getAttribute('data-key');
-  expect(lit).toBe('20-triple');
+  await expect(page.locator('.fx-lit .seg[data-key="20-triple"]')).toHaveCount(1);
   await throwAt(page, 16, 3);
   await expect(page.locator('.fx-lit .seg[data-key="16-single-inner"]')).toHaveCount(1);
   await throwAt(page, 1, 1);
@@ -203,7 +202,7 @@ test('each dart lights its own area and calls its name; the turn ends with its t
   // undo back into P1's turn, then finish it again: the total still counts from where P1 began
   await pressUndo(page); await pressUndo(page);
   await throwAt(page, 5, 1);
-  await expect(page.locator('.fx-total').last()).toHaveText('本回合 +81');
+  await expect(page.locator('.fx-total')).toHaveText('本回合 +81');
 });
 
 test('Chaos: hints and calls never move the on-screen board while someone is aiming at it', async ({ page }) => {

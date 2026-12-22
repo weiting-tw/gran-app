@@ -35,27 +35,32 @@ const CLIPS = [
 ];
 
 test('every sound can be heard and none of them clips', async ({ page }) => {
+  test.setTimeout(90_000);
   mkdirSync(OUT, { recursive: true });
+  /** @type {Record<string, number>} */
+  const levels = {};
   await page.goto('/');
   const themes = await page.evaluate(async () => (await import(/** @type {any} */ ('/ui/themes.js'))).THEMES.map((/** @type {any} */ t) => t.id));
   for (const theme of themes) {
     for (const [name, cues] of CLIPS) {
       const samples = await page.evaluate(async ({ cues, rate, theme }) => {
-        const { schedule, createBus } = await import(/** @type {any} */ ('/ui/sound.js'));
+        const { schedule, createLimiter, WARM_UP } = await import(/** @type {any} */ ('/ui/sound.js'));
         const { cue } = await import(/** @type {any} */ ('/ui/cues.js'));
         const { themeById } = await import(/** @type {any} */ ('/ui/themes.js'));
         const ctx = new OfflineAudioContext(1, rate * 5, rate);
-        const bus = createBus(ctx);
-        for (const [id, info, at = 0] of cues) schedule(ctx, bus, cue(id, themeById(theme).sound, info), at);
+        const out = createLimiter(ctx);
+        for (const [id, info, at = 0] of cues) schedule(ctx, out, cue(id, themeById(theme).sound, info), WARM_UP + at);
         return Array.from((await ctx.startRendering()).getChannelData(0), (v) => Math.round(v * 1e4) / 1e4);
       }, { cues, rate: RATE, theme });
       let end = samples.length;
       while (end > 1 && Math.abs(samples[end - 1]) < 0.001) end--;
       writeFileSync(`${OUT}/${theme}-${name}.wav`, wav(samples.slice(0, end)));
       const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-      expect(peak, `${theme} ${name} is loud enough`).toBeGreaterThan(0.05);
-      expect(peak, `${theme} ${name} does not clip`).toBeLessThanOrEqual(1);
-      expect(end / RATE, `${theme} ${name} ends`).toBeLessThan(4.9);
+      levels[`${theme}-${name}`] = Math.round(peak * 100) / 100;
+      expect.soft(peak, `${theme} ${name} is loud enough`).toBeGreaterThan(0.05);
+      expect.soft(peak, `${theme} ${name} does not clip`).toBeLessThanOrEqual(1);
+      expect.soft(end / RATE, `${theme} ${name} ends`).toBeLessThan(4.9);
     }
   }
+  console.log('peak levels:', JSON.stringify(levels));
 });

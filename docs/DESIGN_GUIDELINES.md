@@ -232,7 +232,8 @@ body {
 
 - 一個主題＝`web/ui/themes.js` 的一筆（名稱、音色 `sound`、動畫 `motion`）＋ `web/style.css` 的一個 `[data-theme="<id>"]` 區塊（顏色與背景圖）。
 - 顏色一律用 token，不在元件裡寫死色碼；半透明用 `rgb(var(--ink) / .5)` 這種寫法。
-- 預設主題是 `arcade`（第 2 節的色彩）。選擇存在 `localStorage`，只有一個主題時不顯示 🎨 按鈕。
+- 預設主題是 `arcade`（第 2 節的色彩）。另有 `neon` 霓虹街機、`pixel` 復古像素、`pub` 英式酒吧。在主選單的 🎨 換，選擇存在 `localStorage`。
+- 主題只換樣子：版面、字級與按鈕位置各主題相同；文字對比由 `tests/moments.test.mjs` 檢查。
 
 ---
 

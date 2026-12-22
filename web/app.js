@@ -636,7 +636,9 @@ function setChampion(label, winners) {
 function playResult(party) {
   const rows = [...$('#result-list').children];
   const step = Math.min(220, 900 / Math.max(1, rows.length));
-  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, x: i % 2 ? 60 : -60, y: 0, duration: 320 }));
+  // from alternating sides, as far as the screen has room for; on a phone from below instead
+  const x = Math.min(60, (window.innerWidth - $('#result-list').clientWidth) / 2 - 20);
+  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, x: x < 20 ? 0 : i % 2 ? x : -x, y: x < 20 ? 28 : 0, duration: 320 }));
   const after = party ? Math.max(650, rows.length * step) : 150;
   if (party) gameSound().play('results', { rows: rows.length, step: step / 1000, dur: after / 1000 });
   gameSound().play('champion', { party }, after / 1000 + 0.3); // as the trophy lands

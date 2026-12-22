@@ -274,6 +274,7 @@ export function turnTotal(darts, text, tier) {
     [{ transform: 'translateY(0)' }, { transform: 'translateY(-14px)', offset: 0.4 }, { transform: 'translateY(0)' }],
     { duration: 260 * motion.pace, delay: 120 + i * 70, easing: 'ease-out' },
   ));
+  layer().querySelectorAll('.fx-total').forEach((el) => el.remove());
   const c = centre(darts);
   const delay = 380;
   spawn(`fx-total t${tier}`, text, c, [
@@ -293,6 +294,7 @@ export function turnTotal(darts, text, tier) {
  */
 export function band(text, sub, color, last = false) {
   if (calm()) return;
+  layer().querySelectorAll('.fx-band').forEach((el) => el.remove()); // players change faster than the band leaves
   spawn(`fx-band${last ? ' last' : ''}`, sub ? `${text}\n${sub}` : text, { x: 0, y: window.innerHeight * 0.42 }, [
     { transform: 'translate(-105%, -50%) skewX(-8deg)', opacity: 1, easing: 'cubic-bezier(.1, .8, .2, 1)' },
     { transform: 'translate(-1%, -50%) skewX(0)', opacity: 1, offset: 0.28 },
@@ -311,6 +313,10 @@ export function band(text, sub, color, last = false) {
 export function champion({ trophy, name, rays, first }, { delay, party }) {
   if (calm()) return;
   const land = delay + 260;
+  // big, but never wider than the screen (a long name, or six joint winners)
+  const n = centre(name);
+  const room = n.w ? (2 * Math.min(n.x, window.innerWidth - n.x)) / n.w : 1;
+  const big = Math.max(1, Math.min(2.4, room * 0.95));
   trophy.animate([
     { transform: 'translateY(-70vh) rotate(-14deg)', opacity: 0, easing: 'cubic-bezier(.5, 0, .9, .6)' },
     { transform: 'translateY(0) scale(1.12, .88)', opacity: 1, offset: 0.45, easing: 'ease-out' },
@@ -318,8 +324,8 @@ export function champion({ trophy, name, rays, first }, { delay, party }) {
     { transform: 'translateY(0) scale(1)', opacity: 1 },
   ], { duration: 620, delay, fill: 'backwards' });
   name.animate([
-    { transform: 'scale(2.4)', opacity: 0 },
-    { transform: 'scale(.94)', opacity: 1, offset: 0.6 },
+    { transform: `scale(${big})`, opacity: 0 },
+    { transform: 'scale(.92)', opacity: 1, offset: 0.6 },
     { transform: 'scale(1)', opacity: 1 },
   ], { duration: 420, delay: land, easing: 'ease-in', fill: 'backwards' });
   rays.animate([

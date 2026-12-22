@@ -22,14 +22,16 @@
     <span class="gear" aria-hidden="true">⚙</span>
   </button>
   <button id="mute" class="icon-btn" aria-pressed="false" aria-label="音效開著，點一下靜音" title="音效">🔊</button>
-  <button id="theme-open" class="icon-btn" aria-label="換主題" title="主題" hidden>🎨</button>
 </header>
 
 <!-- 待機 / 選遊戲 -->
 <section id="screen-menu" class="screen active">
   <h1 class="attract">投鏢大挑戰</h1>
   <p class="subtitle">選擇遊戲開始</p>
-  <button id="open-board" class="small-btn">🏆 排行榜</button>
+  <div id="menu-tools">
+    <button id="open-board" class="small-btn">🏆 排行榜</button>
+    <button id="theme-open" class="small-btn" hidden>🎨 主題</button>
+  </div>
   <div id="resume-bar" hidden>
     <span id="resume-text"></span>
     <button id="resume-go" class="small-btn primary">繼續上一局</button>
