@@ -28,7 +28,10 @@
 <section id="screen-menu" class="screen active">
   <h1 class="attract">投鏢大挑戰</h1>
   <p class="subtitle">選擇遊戲開始</p>
-  <button id="open-board" class="small-btn">🏆 排行榜</button>
+  <div id="menu-tools">
+    <button id="open-board" class="small-btn">🏆 排行榜</button>
+    <button id="theme-open" class="small-btn" hidden>🎨 主題</button>
+  </div>
   <div id="resume-bar" hidden>
     <span id="resume-text"></span>
     <button id="resume-go" class="small-btn primary">繼續上一局</button>
@@ -252,6 +255,7 @@
 <section id="screen-result" class="screen">
   <h1 id="result-title">結算</h1>
   <div id="champion">
+    <div id="champion-rays" aria-hidden="true"></div>
     <img class="trophy-art" src="assets/trophy-badge.png" alt="" width="160" height="160">
     <div id="champion-text" hidden>
       <div id="champion-label"></div>
@@ -315,6 +319,15 @@
       <input type="checkbox" id="sim-show" checked> 對戰畫面顯示模擬鏢盤（點區塊就能記分）
     </label>
     <button id="conn-close" class="small-btn conn-close">關閉</button>
+  </div>
+</div>
+
+<!-- theme picker: colours, sounds and motion (web/ui/themes.js) -->
+<div id="theme" hidden>
+  <div class="conn-box" role="dialog" aria-labelledby="theme-title">
+    <div id="theme-title" class="conn-title">主題</div>
+    <div id="theme-list"></div>
+    <button id="theme-close" class="small-btn conn-close">完成</button>
   </div>
 </div>
 

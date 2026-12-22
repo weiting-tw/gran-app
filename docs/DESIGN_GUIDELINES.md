@@ -220,6 +220,20 @@ body {
 - 一次性動畫寫在 `web/ui/fx.js`；遊戲只送 `{ kind: 'animation', id }`，不碰 DOM。持續的狀態（可收尾、快爆了）用 `view.mood` 對應玩家卡的 CSS class。
 - 畫面更新只改有變的節點，不整塊重建，否則 transition 不會播。
 - 動畫不能等待、不能擋點擊；支援 `prefers-reduced-motion`。
+- 三個大時刻每款遊戲都有，由 `web/app.js` 統一觸發，遊戲不用自己送：上靶（`impact`）、回合結束與換人（`turnTotal`、`band`）、結算（`champion`）。強弱依 `web/ui/moments.js` 分級：單倍 < 雙倍 < 三倍、BULL < DBULL；回合 60／100／140／180 分。
+
+### 音效
+
+- 全部用 Web Audio 合成，沒有音檔。每個音效是 `web/ui/cues.js` 裡的一串音符（純資料），由 `web/ui/sound.js` 播放。
+- 分級和動畫一致：越好的鏢或回合，音越多越長；同一回合第 2、3 鏢音高略升；每個座位換人的音高不同。
+- 總輸出經過限幅器，疊在一起也不破音。`e2e/sound.spec.mjs` 會把每個音效算成 `.wav` 放進 CI artifact。
+
+### 主題
+
+- 一個主題＝`web/ui/themes.js` 的一筆（名稱、音色 `sound`、動畫 `motion`）＋ `web/style.css` 的一個 `[data-theme="<id>"]` 區塊（顏色與背景圖）。
+- 顏色一律用 token，不在元件裡寫死色碼；半透明用 `rgb(var(--ink) / .5)` 這種寫法。
+- 預設主題是 `arcade`（第 2 節的色彩）。另有 `neon` 霓虹街機、`pixel` 復古像素、`pub` 英式酒吧。在主選單的 🎨 換，選擇存在 `localStorage`。
+- 主題只換樣子：版面、字級與按鈕位置各主題相同；文字對比由 `tests/moments.test.mjs` 檢查。
 
 ---
 

@@ -19,7 +19,7 @@ async function sticksOut(page) {
   return page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
     const bad = [];
-    const roots = [...document.querySelectorAll('header, .screen.active, #conn:not([hidden]), #picker:not([hidden])')];
+    const roots = [...document.querySelectorAll('header, .screen.active, #conn:not([hidden]), #theme:not([hidden]), #picker:not([hidden])')];
     for (const root of roots) {
       for (const el of root.querySelectorAll('*')) {
         if (el.closest('svg') && el.tagName !== 'svg') continue;
@@ -76,9 +76,14 @@ for (const size of SIZES) {
       await page.screenshot({ path: `e2e-screenshots/rwd-${size.width}x${size.height}-menu.png` });
 
       await page.click('#conn-open');
-      await expect(page.locator('.conn-box')).toBeInViewport({ ratio: 0.9 });
+      await expect(page.locator('#conn .conn-box')).toBeInViewport({ ratio: 0.9 });
       expect(await sticksOut(page), 'connection settings').toEqual([]);
       await page.click('#conn-close');
+
+      await page.click('#theme-open');
+      await expect(page.locator('#theme .conn-box')).toBeInViewport({ ratio: 0.9 });
+      expect(await sticksOut(page), 'theme picker').toEqual([]);
+      await page.click('#theme-close');
 
       await page.click('button.game-card[data-game="cricket"]');
       await page.click('#player-count button[data-count="4"]');

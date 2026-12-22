@@ -49,6 +49,8 @@ test('bridge: board hits score; losing the board or the bridge freezes the game 
   await page.tap('#player-count button[data-count="1"]');
   await page.tap('#setup-start');
   bridge().send(JSON.stringify({ type: 'hit', section: 20, segType: 'triple' }));
+  await expect(page.locator('.fx-call.triple'), 'with the on-screen board away, the call is made at the dart').toBeInViewport();
+  await expect(page.locator('.fx-lit')).toHaveCount(0);
   await expect(page.locator('#players .pscore').first()).toHaveText('60');
 
   bridge().send(JSON.stringify({ type: 'board', connected: false }));
