@@ -46,9 +46,14 @@ function spawn(cls, text, at, frames, timing, color) {
   run(el, frames, timing);
 }
 
-/** Animate a piece on the effect layer at the theme's pace, then take it away. @param {Element} el @param {Keyframe[]} frames @param {KeyframeAnimationOptions} timing */
+/**
+ * Animate a piece on the effect layer at the theme's pace, then take it away. A piece with a
+ * delay stays invisible until its turn (#fx > * in style.css), so every set of frames has to
+ * say its opacity.
+ * @param {Element} el @param {Keyframe[]} frames @param {KeyframeAnimationOptions} timing
+ */
 function run(el, frames, timing) {
-  const o = { fill: /** @type {const} */ ('both'), ...timing, duration: Number(timing.duration) * motion.pace };
+  const o = { fill: /** @type {const} */ ('forwards'), ...timing, duration: Number(timing.duration) * motion.pace };
   // jumps count over the whole effect, so the frames' own easing has to go
   const anim = motion.steps
     ? el.animate(frames.map((f) => ({ ...f, easing: 'linear' })), { ...o, easing: `steps(${motion.steps})` })

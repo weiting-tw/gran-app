@@ -205,6 +205,22 @@ test('each dart lights its own area and calls its name; the turn ends with its t
   await expect(page.locator('.fx-total')).toHaveText('本回合 +81');
 });
 
+test('a piece that starts later is not on screen before its turn', async ({ page }) => {
+  await page.setViewportSize(SIZE);
+  await page.goto('/');
+  await start(page, 'countup', 2);
+  await page.click('#setup-start');
+  const waiting = await page.evaluate(() => {
+    const t20 = document.querySelectorAll('#sim-board path')[2];
+    for (let i = 0; i < 3; i++) t20.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return [...document.querySelectorAll('#fx > *')]
+      .filter((el) => el.getAnimations()[0]?.effect?.getComputedTiming().progress === null)
+      .map((el) => `${el.className} ${getComputedStyle(el).opacity}`);
+  });
+  expect(waiting.some((w) => w.startsWith('fx-total')), 'the turn total waits for the last dart').toBeTruthy();
+  expect(waiting.filter((w) => !w.endsWith(' 0'))).toEqual([]);
+});
+
 test('Chaos: hints and calls never move the on-screen board while someone is aiming at it', async ({ page }) => {
   await page.setViewportSize(SIZE);
   await page.goto('/');
