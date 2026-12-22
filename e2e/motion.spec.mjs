@@ -176,6 +176,17 @@ test('Chaos: hints and calls never move the on-screen board while someone is aim
   expect(hint && buttons && hint.y + hint.height <= buttons.y + 1).toBeTruthy();
 });
 
+test('Balloon Pop at 720p: darts and rules stay clear of the bottom buttons', async ({ page }) => {
+  await page.setViewportSize(SIZE);
+  await page.goto('/');
+  await start(page, 'balloon', 2);
+  await page.click('#setup-start');
+  await expect(page.locator('#hint')).not.toBeEmpty();
+  const hint = await page.locator('#hint').boundingBox();
+  const buttons = await page.locator('#btn-change').boundingBox();
+  expect(hint && buttons && hint.y + hint.height <= buttons.y + 1, `hint ${JSON.stringify(hint)} buttons ${JSON.stringify(buttons)}`).toBeTruthy();
+});
+
 test('leaving during the confetti: the buttons work at once and nothing falls on the menu', async ({ page }) => {
   await page.goto('/');
   await start(page, '501', 2);

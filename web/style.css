@@ -480,6 +480,7 @@ body.sim-off #sim-panel { display: none; }
   #players { margin: 10px 0; }
   #banner { font-size: 28px; line-height: 1.25; }
   #hint { font-size: 22px; }
+  .meter, .meter-fill { width: 92px; height: 92px; }
   .player { padding: 10px 14px; }
   #game-table { font-size: 20px; margin: 0 0 4px; }
   #game-table td { font-size: 22px; }
