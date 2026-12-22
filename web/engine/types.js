@@ -10,7 +10,9 @@
  *
  * @typedef {{ kind: 'sound', id: string }
  *   | { kind: 'announce', text: string }
+ *   | { kind: 'voice', text: string }
  *   | { kind: 'animation', id: string, playerId?: string }} Effect
+ *   voice: spoken out loud when the device can speak (muted with the other sounds)
  *
  * @typedef {{ kind: 'hit', segment: Segment }
  *   | { kind: 'miss' }
@@ -80,6 +82,7 @@
 /**
  * @typedef {object} GameTable
  * @property {string[]} columns          header per column (first column is the row label)
+ * @property {number} [current]          whose column is highlighted (0 = first after the label); default: the current player's seat
  * @property {{ label: string, cells: string[], closed?: boolean }[]} rows
  */
 
@@ -98,13 +101,14 @@
  * @property {'classic' | 'battle' | 'arcade' | 'party' | 'skill' | 'custom'} category
  * @property {{ min: number, max: number }} players
  * @property {Record<string, any>} defaults                     option defaults
- * @property {(options: Record<string, any>) => string | null} [validate]  game-specific option check: an error message, or null
+ * @property {(options: Record<string, any>, playerCount: number) => string | null} [validate]  game-specific option check: an error message, or null
  * @property {(s: GameState) => void} init                      set up s.g and per-player fields
  * @property {(s: GameState, dart: Segment, ctx: TurnContext) => void} onDart
  * @property {(s: GameState, ctx: TurnContext) => void} [onTurnStart]
  * @property {(s: GameState, ctx: TurnContext) => void} [onTurnEnd]
  * @property {(s: GameState, ctx: TurnContext) => void} [onRoundEnd]  after every active player threw; may finish
  * @property {(s: GameState) => number} [roundStart]  seat index that throws first this round (default 0); rotates the order
+ * @property {(s: GameState) => boolean} [nextLeg]  asked before the next player steps up: when a leg was just decided, set up the next one and return true (the core restarts at round 1)
  * @property {(s: GameState, ev: GameEvent, ctx: TurnContext) => void} [onEvent]  selectTarget / choice
  * @property {(s: GameState, ms: number, ctx: TurnContext) => void} [onTick]   countdown games only
  * @property {(s: GameState) => Player[]} ranking

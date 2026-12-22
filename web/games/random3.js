@@ -88,7 +88,12 @@ export default registerGame({
 
   ranking: rankByScore('targetHits'),
 
-  board: { score: (p) => p.score },
+  // without the lenient points scores run lower: keep a separate leaderboard
+  board: {
+    score: (p) => p.score,
+    key: (s) => (s.config.options.lenient ? 'random3' : 'random3-strict'),
+    title: (s) => (s.config.options.lenient ? 'Random 3' : 'Random 3 嚴格'),
+  },
 
   view: {
     title: () => 'Random 3',
@@ -96,7 +101,7 @@ export default registerGame({
     banner: (s) => targetsBanner(s, label),
     score: (p) => p.score,
     sub: (p) => `命中率 ${p.dartsThrown ? Math.round((100 * p.targetHits) / p.dartsThrown) : 0}%`,
-    hint: () => '依序打三個目標：命中 10/20/30，打到其他目標 5，相鄰數字 3，三個全中 +30',
+    hint: (s) => `依序打三個目標：命中 10/20/30，打到其他目標 5${s.config.options.lenient ? '，相鄰數字 3' : ''}，三個全中 +30`,
     resultScore: (p) => `${p.score}（命中 ${p.targetHits}/${p.dartsThrown}）`,
   },
 });

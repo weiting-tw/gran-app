@@ -14,6 +14,7 @@
  * @property {FameEntry[]} hallOfFame
  * @property {string | null} lastWinner
  * @property {string | null} restedChampion  set when a 5-streak champion was sent to rest
+ * @property {boolean} [streakReset]  the 5-streak champion had nobody to make way for: hall of fame, streak back to 0, stays on
  */
 
 export const CROWN_STREAK = 3; // 擂主王冠
@@ -97,13 +98,22 @@ export function recordResult(prev, winnerIdx) {
   loser.streak = 0;
   q.lastWinner = winnerId;
   q.restedChampion = null;
+  q.streakReset = false;
   q.queue.push(loserId);
 
-  if (winner.streak >= REST_STREAK) {
-    // forced rest: hall of fame, back of the line, two fresh contenders step up
+  const famed = winner.streak >= REST_STREAK;
+  if (famed) {
     q.hallOfFame.push({ name: winner.name, streak: winner.streak });
     q.hallOfFame.sort((a, b) => b.streak - a.streak);
     winner.streak = 0;
+  }
+  if (famed && q.queue.length < 2) {
+    // only these two are left: resting would bring the champion straight back, so
+    // they play on and only the streak starts over
+    q.streakReset = true;
+    q.stage = [winnerId, /** @type {string} */ (q.queue.shift())];
+  } else if (famed) {
+    // forced rest: back of the line, two fresh contenders step up
     q.restedChampion = winnerId;
     q.queue.push(winnerId);
     const a = /** @type {string} */ (q.queue.shift());

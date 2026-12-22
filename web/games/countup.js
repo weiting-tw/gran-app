@@ -14,11 +14,23 @@ export default registerGame({
 
   init(s) {
     s.g.tiebreak = false; // playing the one extra tiebreak round
+    s.g.bullStreak = 0;
     for (const p of s.players) p.tonCount = 0;
   },
 
-  onDart(s, dart) {
+  onTurnStart(s) {
+    s.g.bullStreak = 0;
+  },
+
+  onDart(s, dart, ctx) {
     s.players[s.current].score += dart.value;
+    // GDD: bulls in a row (within one turn) get a call of their own
+    s.g.bullStreak = dart.section === 25 ? s.g.bullStreak + 1 : 0;
+    if (s.g.bullStreak >= 2) {
+      ctx.emit({ kind: 'announce', text: `🎯 連續 BULL ×${s.g.bullStreak}` });
+      ctx.emit({ kind: 'sound', id: 'bullStreak' });
+      ctx.emit({ kind: 'voice', text: s.g.bullStreak === 3 ? '三連紅心！' : '連續紅心！' });
+    }
   },
 
   onTurnEnd(s, ctx) {

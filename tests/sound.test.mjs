@@ -22,5 +22,5 @@ test('mute is remembered between visits', () => {
 test('every sound can play without a browser (no AudioContext): nothing throws', () => {
   const s = createSound(memStore());
   for (const play of [() => s.hit(1), () => s.hit(2), () => s.hit(3), () => s.bull(false), () => s.bull(true),
-    s.miss, s.undo, s.change, s.turnEnd, s.bust, s.heartbeat, s.win]) assert.doesNotThrow(play);
+    s.miss, s.undo, s.change, s.turnEnd, s.bust, s.heartbeat, s.win, s.bullStreak, () => s.say('連續紅心')]) assert.doesNotThrow(play);
 });
