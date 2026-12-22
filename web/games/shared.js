@@ -65,14 +65,15 @@ export function leadersOrTiebreak(s, ctx) {
 export const allThreeHit = (results) => results.length === 3 && results.every((r) => r === 'hit');
 
 /**
- * Banner for one-target-per-dart games: ✓ / ✗ for thrown darts, ▶ on the next one.
+ * This turn's targets for one-target-per-dart games: which were hit or missed, which is next.
  * Reads `s.g.targets` and `s.g.results`.
  * @template T
  * @param {GameState} s @param {(t: T) => string} label
+ * @returns {import('../engine/types.js').TargetChip[]}
  */
-export const targetsBanner = (s, label) =>
-  '目標：' + s.g.targets.map((/** @type {T} */ t, /** @type {number} */ i) => {
+export const targetChips = (s, label) =>
+  s.g.targets.map((/** @type {T} */ t, /** @type {number} */ i) => {
     const r = s.g.results[i];
-    const mark = r === 'hit' ? '✓' : r ? '✗' : i === s.darts.length && s.phase === 'aiming' ? '▶' : '';
-    return mark + label(t);
-  }).join('  →  ');
+    const next = i === s.darts.length && s.phase === 'aiming';
+    return { label: label(t), mark: r === 'hit' ? 'hit' : r ? 'miss' : next ? 'next' : '' };
+  });

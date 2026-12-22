@@ -2,7 +2,7 @@
 import { registerGame } from '../engine/core.js';
 import { rng, randInt } from '../engine/random.js';
 import { multiplier } from '../engine/segments.js';
-import { allThreeHit, finishTopScoreAfterLastRound, rankByScore, roundsLabel, targetsBanner } from './shared.js';
+import { allThreeHit, finishTopScoreAfterLastRound, rankByScore, roundsLabel, targetChips } from './shared.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
 /** @typedef {import('../engine/types.js').Segment} Segment */
@@ -85,6 +85,7 @@ export default registerGame({
     if (allThreeHit(s.g.results)) {
       s.players[s.current].score += PERFECT_TURN;
       ctx.emit({ kind: 'announce', text: '完美快閃 +' + PERFECT_TURN });
+      ctx.emit({ kind: 'animation', id: 'cheer', playerId: s.players[s.current].id });
     }
   },
 
@@ -101,9 +102,10 @@ export default registerGame({
   view: {
     title: () => 'Target Rush',
     roundLabel: roundsLabel,
-    banner: (s) => targetsBanner(s, targetLabel),
+    targets: (s) => targetChips(s, targetLabel),
+    badge: (p) => (p.combo >= 2 ? `🔥${p.combo}` : ''),
     score: (p) => p.score,
-    sub: (p) => (p.combo >= 2 ? `🔥 連擊 ${p.combo}` : `最長連擊 ${p.bestCombo}`),
+    sub: (p) => `最長連擊 ${p.bestCombo}`,
     hint: (s) => `每鏢一個目標：命中 10/20/30${s.config.options.advanced ? '（BULL 25/50，D、T 要打中那一圈）' : ''}，連擊加分，三鏢全中 +30；沒中目標得個位數`,
     resultScore: (p) => `${p.score}（最長連擊 ${p.bestCombo}）`,
   },

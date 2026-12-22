@@ -78,11 +78,13 @@ export default registerGame({
     if (bust) {
       player.remaining = s.g.turnStartRemaining;
       ctx.emit({ kind: 'announce', text: 'BUST' });
+      ctx.emit({ kind: 'animation', id: 'bust', playerId: player.id });
       ctx.endTurn({ bust: true });
       return;
     }
     if (player.remaining === 0) {
       ctx.emit({ kind: 'announce', text: 'CHECKOUT!' });
+      ctx.emit({ kind: 'animation', id: 'celebrate', playerId: player.id });
       winLeg(s, [player], 'checkout', ctx);
       if (s.g.legDone) ctx.endTurn();
     }
@@ -106,6 +108,8 @@ export default registerGame({
       multiLeg(s) ? `贏 ${p.legs} / ${s.config.options.legs} 局` : '',
       isCurrent && s.phase === 'aiming' ? '投鏢中' : '',
     ].filter(Boolean).join(' · '),
+    // GDD: a card lights up while a checkout is within reach of one turn
+    mood: (p, s) => (p.remaining > 0 && checkoutHint(p.remaining, DARTS_PER_TURN, s.config.options.doubleOut) ? 'glow' : ''),
     turnEndText: (s) => (s.g.legDone
       ? `${s.players[s.current].name} 拿下第 ${s.g.leg} 局，第 ${s.g.leg + 1} 局由 ${s.players[s.g.leg % s.players.length].name} 先投`
       : ''),

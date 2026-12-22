@@ -76,6 +76,7 @@ export default registerGame({
       me.score += t.amount;
       me.stolen += t.amount;
       s.g.turnStolen += t.amount;
+      ctx.emit({ kind: 'animation', id: 'fly', fromId: t.from.id, playerId: me.id, text: String(t.amount) });
     }
     if (thefts.length === 1) ctx.emit({ kind: 'announce', text: `${me.name} 偷走 ${thefts[0].from.name} ${thefts[0].amount}` });
     if (thefts.length > 1) ctx.emit({ kind: 'announce', text: `${me.name} 向全場各收 ${DBULL_TAX}` });
@@ -86,7 +87,10 @@ export default registerGame({
   },
 
   onTurnEnd(s, ctx) {
-    if (s.g.turnStolen >= BIG_HEIST) ctx.emit({ kind: 'announce', text: `💰 大劫案 ${s.g.turnStolen}` });
+    if (s.g.turnStolen >= BIG_HEIST) {
+      ctx.emit({ kind: 'announce', text: `💰 大劫案 ${s.g.turnStolen}` });
+      ctx.emit({ kind: 'animation', id: 'cheer', playerId: s.players[s.current].id });
+    }
   },
 
   // GDD: after 6 rounds top score wins; a tie plays one extra round (tied players only), then joint winners
@@ -107,6 +111,7 @@ export default registerGame({
     roundLabel: roundsOrTiebreakLabel,
     score: (p) => p.score,
     badge: (p, s) => (leaders(s).includes(p) ? '👑' : p.score < 0 ? '💸' : ''),
+    mood: (p) => (p.score < 0 ? 'down' : ''),
     sub: (p) => `偷了 ${p.stolen}`,
     hint: () => 'Double / Triple 從首富對手偷同樣分數；DBULL +50 並向每人收 10',
     resultScore: (p) => `${p.score}（偷了 ${p.stolen}）`,

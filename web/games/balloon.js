@@ -36,12 +36,14 @@ function settle(s, ctx) {
       ctx.eliminate(p.id);
       ctx.emit({ kind: 'announce', text: `💥 ${p.name} 爆了` });
       ctx.emit({ kind: 'sound', id: 'bust' });
+      ctx.emit({ kind: 'animation', id: 'burst', playerId: p.id });
     }
   }
   const filled = s.players.find((p) => !p.eliminated && p.score >= GOAL);
   if (filled) {
     ctx.finish([filled.id], 'filled');
     ctx.emit({ kind: 'announce', text: `🎈 ${filled.name} 吹滿了！` });
+    ctx.emit({ kind: 'animation', id: 'celebrate', playerId: filled.id });
     return;
   }
   const alive = activePlayers(s);
@@ -59,6 +61,7 @@ function attack(s, targetId, ctx) {
   ctx.emit({ kind: 'announce', text: `🎯 ${target.name} −${s.g.pendingAttack}` });
   s.g.pendingAttack = 0;
   settle(s, ctx);
+  if (!target.eliminated) ctx.emit({ kind: 'animation', id: 'hurt', playerId: target.id });
 }
 
 export default registerGame({
@@ -109,6 +112,7 @@ export default registerGame({
     if (s.g.fillHits === 3) {
       s.players[s.current].score += BIG_FILL_BONUS;
       ctx.emit({ kind: 'announce', text: '大灌氣 +' + BIG_FILL_BONUS });
+      ctx.emit({ kind: 'animation', id: 'cheer', playerId: s.players[s.current].id });
       settle(s, ctx);
     }
   },
@@ -133,6 +137,7 @@ export default registerGame({
     banner: (s) => `本回合灌氣區：${s.g.fill}`,
     score: (p) => p.score,
     meter: (p) => p.score / GOAL,
+    mood: (p) => (!p.eliminated && p.score >= 80 ? 'tense' : ''),
     sub: (p) => (p.eliminated ? '已爆破' : p.score >= 80 ? '快吹滿了！' : `目標 ${GOAL}`),
     hint: (s) => `打 ${s.g.fill}：Single +10 / Double +20 / Triple +30 · BULL 攻擊對手 −25 / −50`,
     resultScore: (p) => (p.eliminated ? '爆破' : `氣球 ${p.score}`),

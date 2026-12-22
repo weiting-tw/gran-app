@@ -11,8 +11,12 @@
  * @typedef {{ kind: 'sound', id: string }
  *   | { kind: 'announce', text: string }
  *   | { kind: 'voice', text: string }
- *   | { kind: 'animation', id: string, playerId?: string }} Effect
+ *   | { kind: 'animation', id: AnimationId, playerId?: string, fromId?: string, text?: string }} Effect
  *   voice: spoken out loud when the device can speak (muted with the other sounds)
+ *
+ * @typedef {'cheer' | 'celebrate' | 'bust' | 'hurt' | 'burst' | 'fly'} AnimationId   played by web/ui/fx.js
+ *   cheer: a great turn; celebrate: the best there is; bust: the turn is void; hurt: this player was hit;
+ *   burst: this player blew up; fly: `text` travels from player `fromId` to `playerId`
  *
  * @typedef {{ kind: 'hit', segment: Segment }
  *   | { kind: 'miss' }
@@ -68,9 +72,14 @@
  * @property {(p: Player, s: GameState) => number} [meter]           0..1, drawn as a balloon / gauge on the card
  * @property {(p: Player, s: GameState) => string} [badge]           short tag on the card (e.g. 💣, 👑)
  * @property {(s: GameState) => string} [banner]                     big line above the cards (target, rule card)
+ * @property {(s: GameState) => TargetChip[]} [targets]              instead of a banner: this turn's targets, one chip each
+ * @property {(s: GameState) => boolean} [cardUp]                    draws a rule card beside the banner; true = face up
+ * @property {(p: Player, s: GameState) => '' | 'glow' | 'tense' | 'danger' | 'down'} [mood]   lasting look of a card: can finish now / about to win / about to blow up / below zero
  * @property {SelectTargetView} [selectTarget]                       touch picker shown in the selectTarget phase
  * @property {(s: GameState) => GameTable} [table]                    grid under the cards (e.g. Cricket marks)
  */
+
+/** @typedef {{ label: string, mark: '' | 'next' | 'hit' | 'miss' }} TargetChip */
 
 /**
  * @typedef {object} BoardDef

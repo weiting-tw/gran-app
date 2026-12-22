@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../web/engine.js';
 import {
   roundsLabel, roundsOrTiebreakLabel, roundLimitLabel, TIEBREAK_LABEL, rankByScore,
-  finishTopScoreAfterLastRound, leadersOrTiebreak, allThreeHit, targetsBanner,
+  finishTopScoreAfterLastRound, leadersOrTiebreak, allThreeHit, targetChips,
 } from '../web/games/shared.js';
 
 /** @typedef {import('../web/engine/types.js').TurnContext} TurnContext */
@@ -72,7 +72,7 @@ test('leadersOrTiebreak: a first tie benches everyone else, a second tie returns
   assert.deepEqual(again.effects, []);
 });
 
-test('allThreeHit and targetsBanner', () => {
+test('allThreeHit and targetChips', () => {
   assert.equal(allThreeHit(['hit', 'hit', 'hit']), true);
   assert.equal(allThreeHit(['hit', 'hit']), false);
   assert.equal(allThreeHit(['hit', 'near', 'hit']), false);
@@ -80,5 +80,9 @@ test('allThreeHit and targetsBanner', () => {
   s.g.targets = [5, 25, 7];
   s.g.results = ['hit'];
   s.darts = [/** @type {any} */ ({})];
-  assert.equal(targetsBanner(s, (/** @type {number} */ n) => (n === 25 ? 'BULL' : String(n))), '目標：✓5  →  ▶BULL  →  7');
+  assert.deepEqual(targetChips(s, (/** @type {number} */ n) => (n === 25 ? 'BULL' : String(n))), [
+    { label: '5', mark: 'hit' }, { label: 'BULL', mark: 'next' }, { label: '7', mark: '' },
+  ]);
+  s.g.results = ['near']; // close is still not the target
+  assert.equal(targetChips(s, String)[0].mark, 'miss');
 });
