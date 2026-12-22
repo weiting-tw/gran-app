@@ -141,7 +141,7 @@ CLASSIC / BATTLE / ARCADE / PARTY / SKILL / CUSTOM。
 
 - [x] 結算：排名由後往前依序進場、冠軍特寫、彩紙（10 款與擂台總結共用），按鈕全程可按
 - [x] 分數變動從玩家卡浮起、大字公告逐一播放、Banner／badge／擂台條淡入滑入、TON 與 180 閃光、01 進入 checkout 範圍時玩家卡發光、BUST 紅閃與晃動
-- [x] 一次性動畫集中在 `web/ui/fx.js`，只動 transform／opacity、同時最多 40 個元素、播完自動移除、不擋點擊；系統設定「減少動態效果」時全部關閉
+- [x] 一次性動畫集中在 `web/ui/fx.js`，只動 transform／opacity、碎片與彩紙同時最多 40 片、播完自動移除、不擋點擊；系統設定「減少動態效果」時全部關閉
 - [x] Playwright：動畫中連續命中與 Undo 不掉鏢；每次 CI 錄下各款動畫（artifact `ui-screenshots` 的 `motion-*.webm`）
 - [x] 上靶：模擬鏢盤的命中區亮起並跳出 T20 之類的大字（接實體鏢板時改在鏢格上），單倍、雙倍、三倍、BULL、DBULL、MISS 的音效與動畫各不相同
 - [x] 每回合：回合結束時三鏢跳動、合計分數落下（60／100／140／180 分四級），換人時橫幅報下一位與新回合，最後一回合另有警示音

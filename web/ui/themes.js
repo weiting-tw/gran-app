@@ -34,12 +34,12 @@ export const THEMES = [
   },
   {
     id: 'neon', name: '霓虹街機', note: '紫黑底、發光邊框、電子合成音', chrome: '#0A0314',
-    sound: { lead: 'sawtooth', spark: 'square', low: 'sine', key: 2, ring: 1.35, noise: 1.1, level: 0.6 },
+    sound: { lead: 'sawtooth', spark: 'square', low: 'sine', key: 2, ring: 1.35, noise: 1.1, level: 0.75 },
     motion: { pace: 0.9, confetti: ['#FF2BD6', '#00F0FF', '#F6FF00', '#9D4DFF'] },
   },
   {
     id: 'pixel', name: '復古像素', note: '方塊邊角、8-bit 音效、一格一格的動畫', chrome: '#101820',
-    sound: { lead: 'square', spark: 'square', low: 'square', key: 5, ring: 0.7, noise: 0.6, level: 0.5 },
+    sound: { lead: 'square', spark: 'square', low: 'square', key: 5, ring: 0.7, noise: 0.6, level: 0.7 },
     motion: { pace: 1, steps: 9, confetti: ['#F8D800', '#E84030', '#38B8F8', '#58D854', '#F878F8'] },
   },
   {

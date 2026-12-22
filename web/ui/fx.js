@@ -7,8 +7,8 @@
 // for anything and never catch a tap: a dart that lands in the middle of one just counts.
 // Loops (glow, tremble) are plain CSS in style.css.
 
-const MAX_PIECES = 40; // more than this on screen at once: skip the rest
-const KEEP_FREE = 12; // flying bits stop short of that, so the words (T20, the turn's total) always fit
+const MAX_PIECES = 40; // more than this on screen at once: no more flying bits
+const BITS = ['fx-shard', 'fx-confetti', 'fx-piece']; // words (T20, the turn's total, who is next) are few and always show
 const GOLD = 'var(--accent-gold)';
 
 /** How the current theme moves (web/ui/themes.js). @type {import('./themes.js').MotionKit} */
@@ -35,7 +35,7 @@ function centre(el) {
  */
 function spawn(cls, text, at, frames, timing, color) {
   const box = layer();
-  if (box.childElementCount >= MAX_PIECES) return;
+  if (BITS.includes(cls) && box.childElementCount >= MAX_PIECES) return;
   const el = document.createElement('div');
   el.className = cls;
   el.textContent = text;
@@ -141,7 +141,6 @@ export function burst(el, color, delay = 0) {
 function shards(at, color, n, reach, delay = 0) {
   n = Math.round(n * (motion.bits ?? 1));
   for (let i = 0; i < n; i++) {
-    if (layer().childElementCount >= MAX_PIECES - KEEP_FREE) return;
     const a = (i / n) * Math.PI * 2 + 0.3;
     const far = reach * (i % 2 ? 1 : 0.7);
     spawn('fx-shard', '', at, [
@@ -251,7 +250,6 @@ export function impact({ svg, area, chip, tier, label }) {
  * @param {SVGSVGElement} svg @param {SVGGraphicsElement} area @param {string} color
  */
 function lightUp(svg, area, color) {
-  if (layer().childElementCount >= MAX_PIECES) return;
   const r = svg.getBoundingClientRect();
   const copy = /** @type {SVGSVGElement} */ (svg.cloneNode(false));
   copy.setAttribute('class', 'fx-lit');
