@@ -104,6 +104,7 @@ export default registerGame({
     title: (s) => String(s.config.options.startScore),
     roundLabel: (s) => `${s.config.options.startScore}${multiLeg(s) ? ` · 第 ${s.g.leg} 局` : ''} · ROUND ${s.round} / ${s.config.options.maxRounds}`,
     score: (p) => p.remaining,
+    countsDown: true,
     sub: (p, s, isCurrent) => [
       multiLeg(s) ? `贏 ${p.legs} / ${s.config.options.legs} 局` : '',
       isCurrent && s.phase === 'aiming' ? '投鏢中' : '',

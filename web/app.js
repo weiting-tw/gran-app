@@ -432,7 +432,7 @@ function renderPlayers(view, motion) {
     if (fill instanceof HTMLElement) fill.style.transform = `scale(${Math.max(0.08, Math.min(1, view.meter(p, state))).toFixed(3)})`;
     const score = String(view.score(p, state));
     const before = part('.pscore').textContent;
-    if (setText(part('.pscore'), score) && motion === 'play' && !game.bust) floatScore(div, Number(score) - Number(before) || 0);
+    if (setText(part('.pscore'), score) && motion === 'play' && !game.bust) floatScore(div, Number(score) - Number(before) || 0, !!view.countsDown);
     part('.psub').textContent = p.benched ? '旁觀決勝回合' : view.sub(p, state, isCurrent);
   });
 }
@@ -553,7 +553,7 @@ function setChampion(label, winners) {
 function playResult(party) {
   const rows = [...$('#result-list').children];
   const step = Math.min(130, 700 / Math.max(1, rows.length));
-  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, x: -40, y: 0, duration: 320 }));
+  rows.forEach((row, i) => slideIn(row, { delay: (rows.length - 1 - i) * step, y: 28, duration: 320 }));
   const after = rows.length * step;
   slideIn($('#champion'), { delay: after, y: 40, duration: 420 });
   if (party) confetti(after);

@@ -77,11 +77,11 @@ export function shake(el, delay = 0) {
   el.animate([step(0), step(-12), step(10), step(-7), step(4), step(0)], { duration: 380, delay, composite: 'add' });
 }
 
-/** Points rise off a player card. @param {Element} card @param {number} diff */
-export function floatScore(card, diff) {
+/** Points rise off a player card. @param {Element} card @param {number} diff @param {boolean} [minusIsGood] for games that count down */
+export function floatScore(card, diff, minusIsGood = false) {
   if (calm() || !diff) return;
   const c = centre(card);
-  spawn(`fx-float${diff < 0 ? ' minus' : ''}`, (diff > 0 ? '+' : '−') + Math.abs(diff), { x: c.x + c.w * 0.28, y: c.y }, [
+  spawn(`fx-float${diff < 0 && !minusIsGood ? ' minus' : ''}`, (diff > 0 ? '+' : '−') + Math.abs(diff), { x: c.x + c.w * 0.28, y: c.y }, [
     { transform: 'translate(-50%, 10px) scale(.6)', opacity: 0 },
     { transform: 'translate(-50%, -14px) scale(1.1)', opacity: 1, offset: 0.25 },
     { transform: 'translate(-50%, -30px) scale(1)', opacity: 1, offset: 0.7 },

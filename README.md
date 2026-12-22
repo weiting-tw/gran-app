@@ -45,7 +45,7 @@ GranBoard 鏢板 ──BLE──► bridge/bridge.py（bleak，斷線自動重�
                           ├─ web/queue.js         排隊擂台（勝者續打、名人堂）
                           ├─ web/stats.js         戰績與排行榜（本機 + 橋接 SQLite）
                           ├─ web/match-log.js     戰績存檔與同步到橋接
-                          ├─ web/ui/*.js          DOM 小工具、音效
+                          ├─ web/ui/*.js          DOM 小工具、音效、一次性動畫（fx.js）
                           └─ web/app.js           畫面渲染 + 模擬鏢盤 + 把以上接起來
 tests/                   引擎單元測試（node --test）
 e2e/                     畫面煙霧測試（Playwright，模擬鏢盤）
@@ -150,8 +150,8 @@ mkdir -p ~/.config/autostart && cp deploy/gran-kiosk.desktop ~/.config/autostart
   屆時依 log 重建對照表即可，前端與引擎不用改。
 - BLE 同時只能連一個裝置：官方 App 連著時 Pi 連不上。
 - 脫靶/彈鏢鏢板不回報，需觸控 Miss；誤判用 Undo 修正。
-- 尚未做：LED 燈條、CUSTOM 自訂規則、觀戰螢幕、命中去抖（等 #6 實測彈跳時間）、
-  結算與各款專屬動畫（#33）。
+- 尚未做：LED 燈條、CUSTOM 自訂規則、觀戰螢幕、命中去抖（等 #6 實測彈跳時間）；尚未實機驗證：
+  動畫在 Pi 3B 上的流暢度（#7）。
 
 ## 來源與授權
 

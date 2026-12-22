@@ -100,7 +100,7 @@ const SCENES = {
     await look(page, 600);
     const fill = Number(/(\d+)\s*$/.exec((await page.locator('#banner').textContent()) ?? '')?.[1]);
     for (let i = 0; i < 2; i++) { await throwAt(page, fill, 2); await look(page, 800); }
-    await throwAt(page, fill, 0); await look(page, 1600); // 90: nearly full
+    await throwAt(page, fill, 1); await look(page, 1600); // 10 + 30 + 30 + 10, and 10 for three in a row: nearly full
     await change(page);
     await throwAt(page, 25); // −25 on the first balloon
     await look(page);

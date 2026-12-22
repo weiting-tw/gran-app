@@ -214,7 +214,16 @@ body {
 
 ---
 
-## 7. PR 驗收清單
+## 7. 動畫
+
+- 只動 `transform`／`opacity`；不動 `width`、`top`、`filter`、`box-shadow`，不用全螢幕 canvas。發光框用靜態 `box-shadow` 加 `opacity` 脈動。
+- 一次性動畫寫在 `web/ui/fx.js`；遊戲只送 `{ kind: 'animation', id }`，不碰 DOM。持續的狀態（可收尾、快爆了）用 `view.mood` 對應玩家卡的 CSS class。
+- 畫面更新只改有變的節點，不整塊重建，否則 transition 不會播。
+- 動畫不能等待、不能擋點擊；支援 `prefers-reduced-motion`。
+
+---
+
+## 8. PR 驗收清單
 
 - [ ] `1280×937` 與 `1440×900`：遊戲卡片無 `2 + 1` 孤兒換行、無水平捲軸、對戰頁左右平衡
 - [ ] `768×1024`：平板直向穩定 2 欄，對戰頁不溢位

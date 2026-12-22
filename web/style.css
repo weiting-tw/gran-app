@@ -467,6 +467,9 @@ body.sim-off #sim-panel { display: none; }
 
 /* Pi kiosk 720p and other short screens: tighten the score area so Cricket's table fits too */
 @media (max-height: 820px) {
+  .segmented button { height: 60px; font-size: 30px; }
+  .segmented { margin-bottom: 16px; }
+  .segmented.wide button { font-size: 26px; }
   #players { margin: 10px 0; }
   .player { padding: 10px 14px; }
   #game-table { font-size: 20px; margin: 0 0 4px; }

@@ -70,6 +70,7 @@
  * @property {(p: Player, s: GameState) => string} resultScore
  * @property {(s: GameState) => string} [resultNote]
  * @property {(p: Player, s: GameState) => number} [meter]           0..1, drawn as a balloon / gauge on the card
+ * @property {boolean} [countsDown]                                  points off are progress (01), not a loss
  * @property {(p: Player, s: GameState) => string} [badge]           short tag on the card (e.g. 💣, 👑)
  * @property {(s: GameState) => string} [banner]                     big line above the cards (target, rule card)
  * @property {(s: GameState) => TargetChip[]} [targets]              instead of a banner: this turn's targets, one chip each
