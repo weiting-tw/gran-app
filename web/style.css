@@ -733,6 +733,11 @@ body.sim-off #sim-panel { display: none; }
   #champion { gap: 16px; margin-bottom: 12px; }
   #champion-label { font-size: 17px; letter-spacing: 2px; }
   #champion-name { font-size: clamp(30px, 9vw, 56px); }
+  .fx-total, .fx-total.t2, .fx-total.t3 { font-size: 28px; padding: 6px 18px; }
+  .fx-total.t4 { font-size: 36px; }
+  .fx-band { font-size: 17px; padding: 10px 12px; }
+  .fx-band::first-line { font-size: 34px; }
+  .fx-call { font-size: 30px; }
   .target { padding: 0 10px; }
   #banner-targets { gap: 4px 8px; }
   #rule-card { width: 34px; height: 46px; }
