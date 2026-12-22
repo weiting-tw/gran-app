@@ -68,6 +68,8 @@ let selectedGame = 'countup';
 let playerCount = 2;
 let selectedRounds = 8;
 let selectedStartScore = 501;
+let selectedLegs = 1;
+let selectedTeams = false; // Cricket 2v2, only offered with 4 players
 /** @type {import('./engine/types.js').GameState | null} */
 let state = null;
 /** @type {any} */
@@ -89,7 +91,10 @@ function renderNameInputs() {
 // only the options shown for the selected game; everything else keeps the game's defaults
 function setupOptions() {
   if (selectedGame === 'countup') return { rounds: selectedRounds };
-  if (selectedGame === '501') return { startScore: selectedStartScore, doubleOut: $('#double-out').checked };
+  if (selectedGame === '501') return { startScore: selectedStartScore, doubleOut: $('#double-out').checked, legs: selectedLegs };
+  if (selectedGame === 'cricket') return { teams: selectedTeams && playerCount === 4 };
+  if (selectedGame === 'random3') return { lenient: $('#lenient').checked };
+  if (selectedGame === 'targetrush') return { advanced: $('#advanced').checked };
   return {};
 }
 
@@ -98,11 +103,13 @@ function syncSetup() {
   $('#setup-title').textContent = selectedGame === '501'
     ? selectedStartScore + ' 倒扣賽'
     : `${def.name.en} ${def.name.zh}`;
-  // option rows declare which games they belong to: data-games="countup 501"
-  $$('#screen-setup [data-games]').forEach((row) => {
-    row.hidden = !row.dataset.games.split(' ').includes(selectedGame);
-  });
   playerCount = Math.min(def.players.max, Math.max(def.players.min, playerCount));
+  // option rows declare which games they belong to (data-games="countup 501"),
+  // and the head count they need, if any (data-players="4")
+  $$('#screen-setup [data-games]').forEach((row) => {
+    row.hidden = !row.dataset.games.split(' ').includes(selectedGame)
+      || (!!row.dataset.players && Number(row.dataset.players) !== playerCount);
+  });
   $$('#player-count button').forEach((b) => {
     const n = Number(b.dataset.count);
     b.hidden = n > def.players.max || n < def.players.min;
@@ -124,18 +131,22 @@ $$('#player-count button').forEach((btn) => {
     syncSetup();
   });
 });
-$$('#rounds button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    selectedRounds = Number(btn.dataset.rounds);
-    $$('#rounds button').forEach((b) => b.classList.toggle('sel', b === btn));
-  });
-});
-$$('#start-score button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    selectedStartScore = Number(btn.dataset.score);
-    $$('#start-score button').forEach((b) => b.classList.toggle('sel', b === btn));
-    syncSetup();
-  });
+/** A row of buttons where one is chosen. @param {string} box @param {(btn: any) => void} onPick */
+function choiceRow(box, onPick) {
+  const buttons = $$(box + ' button');
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      buttons.forEach((b) => b.classList.toggle('sel', b === btn));
+      onPick(btn);
+    });
+  }
+}
+choiceRow('#rounds', (btn) => { selectedRounds = Number(btn.dataset.rounds); });
+choiceRow('#start-score', (btn) => { selectedStartScore = Number(btn.dataset.score); syncSetup(); });
+choiceRow('#legs', (btn) => { selectedLegs = Number(btn.dataset.legs); });
+choiceRow('#teams', (btn) => {
+  selectedTeams = btn.dataset.teams === '1';
+  $('#teams-note').hidden = !selectedTeams;
 });
 $('#setup-back').addEventListener('click', () => show('menu'));
 $('#setup-start').addEventListener('click', () => {
@@ -246,6 +257,7 @@ function dispatch(event) {
   for (const fx of result.effects) {
     if (fx.kind === 'sound') playSound(fx.id, event.kind === 'hit' ? event.segment : null);
     if (fx.kind === 'announce') announce(fx.text);
+    if (fx.kind === 'voice') gameSound().say(fx.text);
   }
   // a plain countdown second only changes the banner: skip rebuilding the
   // cards and tables (Pi 3B redraws once a second during Hot Potato)
@@ -364,14 +376,14 @@ function renderPlayers(view) {
 function renderTable(view) {
   const table = $('#game-table');
   if (!state) return;
-  const game = state;
   const data = view.table ? view.table(state) : null;
   table.hidden = !data;
   if (!data) return;
+  const cur = data.current ?? state.current;
   const head = '<tr>' + data.columns.map((c, i) =>
-    `<th${i > 0 && i - 1 === game.current ? ' class="cur"' : ''}>${escapeHtml(c)}</th>`).join('') + '</tr>';
+    `<th${i > 0 && i - 1 === cur ? ' class="cur"' : ''}>${escapeHtml(c)}</th>`).join('') + '</tr>';
   const body = data.rows.map((r) => `<tr${r.closed ? ' class="closed"' : ''}><th>${escapeHtml(r.label)}</th>`
-    + r.cells.map((c, i) => `<td${i === game.current ? ' class="cur"' : ''}>${escapeHtml(c)}</td>`).join('') + '</tr>').join('');
+    + r.cells.map((c, i) => `<td${i === cur ? ' class="cur"' : ''}>${escapeHtml(c)}</td>`).join('') + '</tr>').join('');
   table.innerHTML = head + body;
 }
 
@@ -436,7 +448,7 @@ function renderResult() {
     const won = game.winnerIds.includes(p.id);
     const row = document.createElement('div');
     row.className = 'result-row' + (won ? ' first' : '');
-    row.innerHTML = `<span class="rank">${i + 1}</span>
+    row.innerHTML = `<span class="rank">${won ? 1 : i + 1}</span>
       <span class="rname" style="color:${p.color}">${escapeHtml(p.name)}${won ? ' 👑' : ''}</span>
       <span class="rscore">${escapeHtml(view.resultScore(p, game))}</span>`;
     list.appendChild(row);
@@ -550,6 +562,7 @@ function renderQueueNext(winnerName) {
   const w = contender(Q(), /** @type {string} */ (Q().lastWinner));
   const rested = Q().restedChampion
     ? `${w.name} 連勝 ${REST_STREAK} 場進名人堂，下場休息！`
+    : Q().streakReset ? `${w.name} 連勝 ${REST_STREAK} 場進名人堂！沒有人能接替，連勝重新計算`
     : `${w.name} 守住擂台（連勝 ${w.streak}）${w.streak >= 3 ? ' 👑' : ''}`;
   const [a, b] = stageNames(Q());
   $('#queue-next-text').textContent = `${rested} · 下一場：${a} vs ${b}`;
@@ -620,12 +633,13 @@ function renderQueueScreen() {
 }
 
 $('#open-queue').addEventListener('click', openQueueScreen);
-$$('#queue-game button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    queueGame = btn.dataset.game;
-    $$('#queue-game button').forEach((b) => b.classList.toggle('sel', b === btn));
-  });
-});
+choiceRow('#queue-game', (btn) => { queueGame = btn.dataset.game; });
+/** the bout every pair plays (GDD-5: a short game) @type {Record<string, { game: string, options: Record<string, any> }>} */
+const QUEUE_MATCHES = {
+  countup: { game: 'countup', options: { rounds: 4 } },
+  501: { game: '501', options: { startScore: 301 } },
+  balloon: { game: 'balloon', options: {} },
+};
 function addQueueName() {
   const name = $('#queue-name').value.trim();
   if (!name) return;
@@ -638,10 +652,7 @@ $('#queue-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') add
 $('#queue-back').addEventListener('click', () => show('menu'));
 $('#queue-start').addEventListener('click', () => {
   if (!queue) {
-    const match = queueGame === '501'
-      ? { game: '501', options: { startScore: 301 } }
-      : { game: 'countup', options: { rounds: 4 } };
-    queue = createQueue(queueDraft, match);
+    queue = createQueue(queueDraft, QUEUE_MATCHES[queueGame]);
     queueDraft = [];
     saveQueue();
   }

@@ -12,7 +12,8 @@ const COMBO_STEP = 5;      // GDD: 連擊數 ×5 — every target hit adds 5 x t
 const PERFECT_TURN = 30;   // 完美快閃
 
 /**
- * One target per dart; later rounds bring more Double / Triple / Bull targets.
+ * One target per dart. Normal mode only asks for numbers (any ring counts); advanced
+ * mode mixes in Double / Triple / Bull targets, more of them in later rounds.
  * @param {GameState} s @param {number} dartIdx
  * @returns {Target}
  */
@@ -21,6 +22,7 @@ function drawTarget(s, dartIdx) {
   const progress = (s.round - 1) / Math.max(1, s.config.options.rounds - 1); // 0 .. 1
   const r = next();
   const n = randInt(next, 1, 20);
+  if (!s.config.options.advanced) return { kind: 'number', n };
   if (r < 0.06 + 0.1 * progress) return { kind: 'bull', n: 25 };
   if (r < 0.12 + 0.25 * progress) return { kind: 'double', n };
   if (r < 0.15 + 0.3 * progress) return { kind: 'triple', n };
@@ -45,7 +47,7 @@ export default registerGame({
   name: { zh: '目標快閃', en: 'Target Rush' },
   category: 'arcade',
   players: { min: 1, max: 4 },
-  defaults: { rounds: 4 },
+  defaults: { rounds: 4, advanced: false },
 
   init(s) {
     for (const p of s.players) {
@@ -73,7 +75,7 @@ export default registerGame({
       if (me.combo >= 3) ctx.emit({ kind: 'announce', text: `🔥 ${me.combo} 連擊` });
       s.g.results.push('hit');
     } else {
-      if (dart.segType !== 'miss' && dart.section !== 25) me.score += dart.section % 10; // consolation
+      if (dart.segType !== 'miss') me.score += dart.section % 10; // consolation: last digit (bull counts as 25, so 5)
       me.combo = 0;
       s.g.results.push('miss');
     }
@@ -90,7 +92,11 @@ export default registerGame({
 
   ranking: rankByScore('bestCombo'),
 
-  board: { score: (p) => p.score },
+  board: {
+    score: (p) => p.score,
+    key: (s) => (s.config.options.advanced ? 'targetrush-advanced' : 'targetrush'),
+    title: (s) => (s.config.options.advanced ? 'Target Rush 進階' : 'Target Rush'),
+  },
 
   view: {
     title: () => 'Target Rush',
@@ -98,7 +104,7 @@ export default registerGame({
     banner: (s) => targetsBanner(s, targetLabel),
     score: (p) => p.score,
     sub: (p) => (p.combo >= 2 ? `🔥 連擊 ${p.combo}` : `最長連擊 ${p.bestCombo}`),
-    hint: () => '每鏢一個目標：命中 10/20/30（BULL 25/50），連擊加分，三鏢全中 +30；沒中目標得個位數',
+    hint: (s) => `每鏢一個目標：命中 10/20/30${s.config.options.advanced ? '（BULL 25/50，D、T 要打中那一圈）' : ''}，連擊加分，三鏢全中 +30；沒中目標得個位數`,
     resultScore: (p) => `${p.score}（最長連擊 ${p.bestCombo}）`,
   },
 });

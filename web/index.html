@@ -49,7 +49,7 @@
       </button>
       <button class="game-card" data-game="cricket">
         <span class="game-name"><span class="game-en">Cricket</span><span class="game-zh">板球</span></span>
-        <span class="game-desc"><span class="phrase">搶開 15–20 與 BULL</span> · <span class="phrase">2–4 人</span></span>
+        <span class="game-desc"><span class="phrase">搶開 15–20 與 BULL</span> · <span class="phrase">2–4 人，可 2v2</span></span>
       </button>
     </div>
   </div>
@@ -106,14 +106,14 @@
     <button data-count="5">5</button>
     <button data-count="6">6</button>
   </div>
-  <div id="rounds-row" data-games="countup" hidden>
+  <div id="rounds-row" class="opt-row" data-games="countup" hidden>
     <div class="row-label">回合數</div>
     <div id="rounds" class="segmented wide">
       <button data-rounds="4">4 回合短局</button>
       <button data-rounds="8" class="sel">8 回合標準</button>
     </div>
   </div>
-  <div id="start-score-row" data-games="501" hidden>
+  <div id="start-score-row" class="opt-row" data-games="501" hidden>
     <div class="row-label">起始分</div>
     <div id="start-score" class="segmented">
       <button data-score="301">301</button>
@@ -121,10 +121,31 @@
       <button data-score="701">701</button>
     </div>
   </div>
+  <div id="legs-row" class="opt-row" data-games="501" hidden>
+    <div class="row-label">局數</div>
+    <div id="legs" class="segmented wide">
+      <button data-legs="1" class="sel">單局</button>
+      <button data-legs="2">先贏 2 局</button>
+    </div>
+  </div>
+  <div id="teams-row" class="opt-row" data-games="cricket" data-players="4" hidden>
+    <div class="row-label">對戰方式</div>
+    <div id="teams" class="segmented wide">
+      <button data-teams="0" class="sel">個人戰</button>
+      <button data-teams="1">2v2 組隊</button>
+    </div>
+    <p id="teams-note" class="opt-note" hidden>第 1、3 位一隊，第 2、4 位一隊；開格與分數全隊合計</p>
+  </div>
   <div class="row-label">玩家名稱</div>
   <div id="name-inputs"></div>
   <label id="double-out-row" class="check-row" data-games="501" hidden>
     <input type="checkbox" id="double-out"> Double Out（必須以 Double 結尾）
+  </label>
+  <label id="lenient-row" class="check-row" data-games="random3" hidden>
+    <input type="checkbox" id="lenient" checked> 寬容模式（打到目標旁邊的數字也有 3 分）
+  </label>
+  <label id="advanced-row" class="check-row" data-games="targetrush" hidden>
+    <input type="checkbox" id="advanced"> 進階模式（會指定 Double、Triple、BULL）
   </label>
   <div class="actions">
     <button id="setup-back" class="big-btn ghost">返回</button>
@@ -140,6 +161,7 @@
     <div id="queue-game" class="segmented wide">
       <button data-game="countup" class="sel">Count Up 4 回合</button>
       <button data-game="501">301</button>
+      <button data-game="balloon">吹氣球</button>
     </div>
   </div>
   <div id="queue-stage" class="subtitle"></div>

@@ -50,6 +50,20 @@ test('3 straight wins crowns the holder; 5 sends them to rest in the hall of fam
   assert.equal(crowned(q), null);
 });
 
+test('only two left: a 5-streak champion is honoured but has nobody to make way for', () => {
+  let q = removeContender(createQueue(['A', 'B', 'C'], MATCH), 'q3');
+  for (let i = 0; i < 5; i++) q = recordResult(q, [0]);
+  assert.deepEqual(q.hallOfFame, [{ name: 'A', streak: 5 }]);
+  assert.equal(q.restedChampion, null, 'nobody was sent to rest');
+  assert.equal(q.streakReset, true);
+  assert.deepEqual(stageNames(q), ['A', 'B']);
+  assert.equal(contender(q, 'q1').streak, 0);
+  assert.equal(crowned(q), null);
+  q = recordResult(q, [0]);
+  assert.equal(q.streakReset, false, 'said once');
+  assert.equal(contender(q, 'q1').streak, 1);
+});
+
 test('late arrivals join the back; leaving players are replaced', () => {
   let q = createQueue(['A', 'B', 'C'], MATCH);
   q = addContender(q, 'D');

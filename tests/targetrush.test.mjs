@@ -17,8 +17,8 @@ const offTarget = (/** @type {{kind: string, n: number}} */ t) => ({
   segment: makeSegment(t.kind === 'bull' ? 7 : (t.n % 20) + 1),
 });
 
-test('three targets per turn, harder kinds appear in later rounds', () => {
-  let s = newGame(['A'], { rounds: 40 });
+test('advanced: three targets per turn, harder kinds appear in later rounds', () => {
+  let s = newGame(['A'], { rounds: 40, advanced: true });
   const kinds = { early: new Set(), late: new Set() };
   for (let r = 1; r <= 40; r++) {
     for (const t of s.g.targets) (r <= 2 ? kinds.early : kinds.late).add(t.kind);
@@ -28,7 +28,7 @@ test('three targets per turn, harder kinds appear in later rounds', () => {
 });
 
 test('on-target scores by multiplier, combo bonus is streak x 5 (GDD), perfect turn +30', () => {
-  let s = newGame(['A'], { rounds: 9 });
+  let s = newGame(['A'], { rounds: 9, advanced: true });
   const plain = (/** @type {any} */ t) => t.kind === 'number' ? 10 : t.kind === 'bull' ? 25 : t.kind === 'double' ? 20 : 30;
   const [a, b, c] = s.g.targets;
   s = play(s, turn([onTarget(a), onTarget(b), onTarget(c)]));

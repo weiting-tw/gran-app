@@ -60,7 +60,7 @@ export function validateConfig(def, config) {
     }
   }
   if ('seed' in options && !Number.isFinite(options.seed)) throw new Error('seed must be a number');
-  const err = def.validate?.(options);
+  const err = def.validate?.(options, n);
   if (err) throw new Error(err);
 }
 
@@ -219,11 +219,25 @@ function firstInRound(state, def) {
   return i;
 }
 
+/**
+ * Games played over several legs (01, first to 2): once a leg is decided the next one
+ * starts at round 1. @param {GameState} state @param {GameDefinition} def @param {TurnContext} ctx
+ */
+function startNextLeg(state, def, ctx) {
+  if (!def.nextLeg?.(state)) return false;
+  state.round = 1;
+  state.current = firstInRound(state, def);
+  state.phase = 'aiming';
+  def.onTurnStart?.(state, ctx);
+  return true;
+}
+
 /** @param {GameState} state @param {GameDefinition} def @param {Effect[]} effects */
 function advance(state, def, effects) {
   const ctx = makeContext(state, def, effects);
   state.darts = [];
   state.bust = false;
+  if (startNextLeg(state, def, ctx)) return;
   // next active player in this round's order; going past its last seat completes the round
   const n = state.players.length;
   const start = roundStartSeat(state, def);
@@ -239,6 +253,7 @@ function advance(state, def, effects) {
   if (wrapped) {
     def.onRoundEnd?.(state, ctx);
     if (state.phase === 'gameEnd') return finishEffects(effects);
+    if (startNextLeg(state, def, ctx)) return; // the round limit ended this leg
     state.round++;
     i = firstInRound(state, def); // the new round may start at another seat
   }

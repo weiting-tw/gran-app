@@ -4,18 +4,61 @@ import { checkoutHint } from '../engine/checkout.js';
 import { DARTS_PER_TURN } from '../engine/core.js';
 
 /** @typedef {import('../engine/types.js').GameState} GameState */
+/** @typedef {import('../engine/types.js').Player} Player */
+/** @typedef {import('../engine/types.js').TurnContext} TurnContext */
+
+const MAX_LEGS = 5;
+
+/** Whether this game is played over several legs (first to `legs`). @param {GameState} s */
+const multiLeg = (s) => s.config.options.legs > 1;
+
+/**
+ * A leg is decided: credit it, then end the game or line up the next leg.
+ * @param {GameState} s @param {Player[]} winners several only when the round limit leaves a tie
+ * @param {string} decidedBy @param {TurnContext} ctx
+ */
+function winLeg(s, winners, decidedBy, ctx) {
+  for (const p of winners) p.legs++;
+  const done = winners.filter((p) => p.legs >= s.config.options.legs);
+  if (done.length) {
+    ctx.finish(done.map((p) => p.id), decidedBy);
+    return;
+  }
+  s.g.legDone = true;
+  ctx.emit({ kind: 'announce', text: `${winners.map((p) => p.name).join('、')} 拿下第 ${s.g.leg} 局` });
+}
 
 export default registerGame({
   id: '501',
   name: { zh: '倒扣賽', en: '01' },
   category: 'classic',
   players: { min: 1, max: 4 },
-  defaults: { startScore: 501, doubleOut: false, maxRounds: 15 },
-  validate: (o) => (Number.isInteger(o.startScore) && o.startScore >= 2 && o.startScore <= 1001 ? null : '起始分必須是 2–1001 的整數'),
+  defaults: { startScore: 501, doubleOut: false, maxRounds: 15, legs: 1 },
+  validate: (o) => {
+    if (!(Number.isInteger(o.startScore) && o.startScore >= 2 && o.startScore <= 1001)) return '起始分必須是 2–1001 的整數';
+    if (!(Number.isInteger(o.legs) && o.legs >= 1 && o.legs <= MAX_LEGS)) return `局數必須是 1–${MAX_LEGS} 的整數`;
+    return null;
+  },
 
   init(s) {
-    for (const p of s.players) p.remaining = s.config.options.startScore;
+    for (const p of s.players) {
+      p.remaining = s.config.options.startScore;
+      p.legs = 0; // legs won
+    }
     s.g.turnStartRemaining = s.config.options.startScore;
+    s.g.leg = 1;
+    s.g.legDone = false; // this leg is decided; the next one starts when the next player steps up
+  },
+
+  // whoever threw second starts the next leg, and so on
+  roundStart: (s) => s.g.leg - 1,
+
+  nextLeg(s) {
+    if (!s.g.legDone) return false;
+    s.g.legDone = false;
+    s.g.leg++;
+    for (const p of s.players) p.remaining = s.config.options.startScore;
+    return true;
   },
 
   onTurnStart(s) {
@@ -39,8 +82,9 @@ export default registerGame({
       return;
     }
     if (player.remaining === 0) {
-      ctx.finish([player.id], 'checkout');
       ctx.emit({ kind: 'announce', text: 'CHECKOUT!' });
+      winLeg(s, [player], 'checkout', ctx);
+      if (s.g.legDone) ctx.endTurn();
     }
   },
 
@@ -48,23 +92,32 @@ export default registerGame({
   onRoundEnd(s, ctx) {
     if (s.round < s.config.options.maxRounds) return;
     const best = Math.min(...s.players.map((p) => p.remaining));
-    ctx.finish(s.players.filter((p) => p.remaining === best).map((p) => p.id), 'roundLimit');
     ctx.emit({ kind: 'announce', text: 'ROUND LIMIT' });
+    winLeg(s, s.players.filter((p) => p.remaining === best), 'roundLimit', ctx);
   },
 
-  ranking: (s) => s.players.slice().sort((a, b) => a.remaining - b.remaining),
+  ranking: (s) => s.players.slice().sort((a, b) => b.legs - a.legs || a.remaining - b.remaining),
 
   view: {
     title: (s) => String(s.config.options.startScore),
-    roundLabel: (s) => `${s.config.options.startScore} · ROUND ${s.round} / ${s.config.options.maxRounds}`,
+    roundLabel: (s) => `${s.config.options.startScore}${multiLeg(s) ? ` · 第 ${s.g.leg} 局` : ''} · ROUND ${s.round} / ${s.config.options.maxRounds}`,
     score: (p) => p.remaining,
-    sub: (_p, s, isCurrent) => (isCurrent && s.phase === 'aiming' ? '投鏢中' : ''),
+    sub: (p, s, isCurrent) => [
+      multiLeg(s) ? `贏 ${p.legs} / ${s.config.options.legs} 局` : '',
+      isCurrent && s.phase === 'aiming' ? '投鏢中' : '',
+    ].filter(Boolean).join(' · '),
+    turnEndText: (s) => (s.g.legDone
+      ? `${s.players[s.current].name} 拿下第 ${s.g.leg} 局，第 ${s.g.leg + 1} 局由 ${s.players[s.g.leg % s.players.length].name} 先投`
+      : ''),
     hint: (s) => {
       const p = s.players[s.current];
       const route = checkoutHint(p.remaining, DARTS_PER_TURN - s.darts.length, s.config.options.doubleOut);
       return route ? 'Checkout 路線：' + route.join(' → ') : '';
     },
-    resultScore: (p) => '剩 ' + p.remaining,
-    resultNote: (s) => (s.decidedBy === 'roundLimit' ? '回合上限到，剩餘分最低者勝' : ''),
+    resultScore: (p, s) => (multiLeg(s) ? `${p.legs} 局 · 剩 ${p.remaining}` : '剩 ' + p.remaining),
+    resultNote: (s) => [
+      multiLeg(s) ? `先贏 ${s.config.options.legs} 局` : '',
+      s.decidedBy === 'roundLimit' ? '回合上限到，剩餘分最低者勝' : '',
+    ].filter(Boolean).join(' · '),
   },
 });

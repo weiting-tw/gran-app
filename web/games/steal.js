@@ -25,8 +25,16 @@ function richestOpponent(s) {
   return /** @type {Player} */ (best);
 }
 
-/** @param {GameState} s */
-const leader = (s) => s.players.reduce((a, b) => (b.score > a.score ? b : a));
+/**
+ * Everyone on the top score, or nobody while all scores are level. Players sitting
+ * out the tiebreak are not in the running. @param {GameState} s
+ */
+function leaders(s) {
+  const inPlay = s.players.filter((p) => !p.benched);
+  const best = Math.max(...inPlay.map((p) => p.score));
+  const top = inPlay.filter((p) => p.score === best);
+  return top.length === inPlay.length ? [] : top;
+}
 
 export default registerGame({
   id: 'steal',
@@ -51,7 +59,7 @@ export default registerGame({
   onDart(s, dart, ctx) {
     if (dart.segType === 'miss') return;
     const me = s.players[s.current];
-    const leaderBefore = leader(s);
+    const topBefore = leaders(s);
     me.score += dart.value;
     /** @type {{ from: Player, amount: number }[]} */
     let thefts = [];
@@ -71,9 +79,10 @@ export default registerGame({
     }
     if (thefts.length === 1) ctx.emit({ kind: 'announce', text: `${me.name} 偷走 ${thefts[0].from.name} ${thefts[0].amount}` });
     if (thefts.length > 1) ctx.emit({ kind: 'announce', text: `${me.name} 向全場各收 ${DBULL_TAX}` });
-    if (thefts.length && leaderBefore !== me && leader(s) === me) {
-      ctx.emit({ kind: 'announce', text: `👑 ${leaderBefore.name} 跌落榜首` });
-    }
+    // robbed off the top: someone is strictly ahead now (drawing level is not a fall)
+    const best = Math.max(...s.players.filter((p) => !p.benched).map((p) => p.score));
+    const fallen = thefts.map((t) => t.from).filter((p) => topBefore.includes(p) && p.score < best);
+    if (fallen.length) ctx.emit({ kind: 'announce', text: `👑 ${fallen.map((p) => p.name).join('、')} 跌落榜首` });
   },
 
   onTurnEnd(s, ctx) {
@@ -97,7 +106,7 @@ export default registerGame({
     title: () => 'Steal',
     roundLabel: roundsOrTiebreakLabel,
     score: (p) => p.score,
-    badge: (p, s) => (leader(s) === p && s.players.some((o) => o.score !== p.score) ? '👑' : p.score < 0 ? '💸' : ''),
+    badge: (p, s) => (leaders(s).includes(p) ? '👑' : p.score < 0 ? '💸' : ''),
     sub: (p) => `偷了 ${p.stolen}`,
     hint: () => 'Double / Triple 從首富對手偷同樣分數；DBULL +50 並向每人收 10',
     resultScore: (p) => `${p.score}（偷了 ${p.stolen}）`,

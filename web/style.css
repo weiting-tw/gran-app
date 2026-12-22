@@ -143,8 +143,10 @@ h2 { font-size: 48px; margin: 16px 0 24px; }
 }
 .segmented button.sel { background: var(--border-accent); border-color: var(--accent-gold); box-shadow: 0 0 0 2px rgba(255, 215, 64, .35); }
 .segmented.wide button { width: 260px; font-size: 30px; }
-#rounds-row, #start-score-row { display: flex; flex-direction: column; align-items: center; }
-#rounds-row[hidden], #start-score-row[hidden] { display: none; }
+.opt-row { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+.opt-row[hidden] { display: none; }
+.opt-note { font-size: 20px; color: var(--text-soft); margin: -14px 0 24px; text-align: center; text-wrap: balance; }
+.opt-note[hidden] { display: none; }
 #name-inputs { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
 #name-inputs input {
   width: 420px; height: 64px; font-size: 28px; padding: 0 18px; border-radius: 14px;
@@ -438,6 +440,7 @@ body.sim-off #sim-panel { display: none; }
   #name-inputs input { width: min(420px, 100%); height: 52px; font-size: 22px; }
   #name-inputs { width: 100%; align-items: center; }
   .check-row { font-size: 18px; }
+  .opt-note { font-size: 15px; margin: -8px 0 16px; }
 
   .actions { gap: 10px; width: 100%; }
   .big-btn { min-width: 0; height: 60px; font-size: 20px; border-radius: 14px; padding: 0 14px; }
